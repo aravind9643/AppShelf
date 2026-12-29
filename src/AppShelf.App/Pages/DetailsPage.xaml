@@ -3,12 +3,10 @@
         <!-- The Grid matters: directly inside a ScrollViewer, MaxWidth pushes the content off-centre in wide windows. -->
         <Grid>
         <StackPanel Padding="40,36,40,40" Spacing="24" MaxWidth="1240">
-            <!-- The app stands on its shelf, as on Discover. -->
             <Grid ColumnSpacing="28">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="4" /></Grid.RowDefinitions>
-                <c:AppIcon Item="{x:Bind Item, Mode=OneWay}" Standing="True" Width="128" Height="128" Margin="20,0,0,0" VerticalAlignment="Bottom" />
-                <StackPanel Grid.Column="1" Margin="0,0,0,20" VerticalAlignment="Bottom">
+                <c:AppIcon Item="{x:Bind Item, Mode=OneWay}" Width="128" Height="128" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock Text="{x:Bind Item.Name, Mode=OneWay}" Style="{StaticResource PageTitle}" TextWrapping="Wrap" MaxLines="2" />
                     <TextBlock Text="{x:Bind Details.Publisher, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" MinHeight="20" />
                     <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,16,0,0">
@@ -16,7 +14,6 @@
                         <Button Content="Uninstall" Height="32" Padding="12,0" Command="{x:Bind Item.UninstallCommand, Mode=OneWay}" Visibility="{x:Bind CanRemove(Item.IsInstalled, Item.IsWorking), Mode=OneWay}" />
                     </StackPanel>
                 </StackPanel>
-                <Border Grid.Row="1" Grid.ColumnSpan="2" Background="{ThemeResource ShelfBrush}" CornerRadius="2" />
             </Grid>
             <InfoBar IsOpen="{x:Bind app:Ui.HasText(Item.Problem), Mode=OneWay}" Visibility="{x:Bind app:Ui.VisibleIfText(Item.Problem), Mode=OneWay}" IsClosable="False" Severity="Error" Message="{x:Bind Item.Problem, Mode=OneWay}">
                 <InfoBar.ActionButton><Button Content="{x:Bind Item.CloseLabel, Mode=OneWay}" Command="{x:Bind Item.CloseAndRetryCommand, Mode=OneWay}" Visibility="{x:Bind app:Ui.VisibleIf(Item.IsInUse), Mode=OneWay}" AutomationProperties.Name="{x:Bind Item.CloseName, Mode=OneWay}" /></InfoBar.ActionButton>

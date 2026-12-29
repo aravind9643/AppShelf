@@ -6,7 +6,7 @@ An app store for Windows. Find, install and update apps from one place, on top o
 
 | Page | What it does |
 | --- | --- |
-| Discover | More than 180 hand-picked apps on eight shelves, and what needs updating |
+| Discover | More than 180 hand-picked apps in eight groups, and what needs updating |
 | All apps | The whole WinGet catalogue, about 18,000 apps, by letter or name |
 | Search | One search across every source, desktop apps first |
 | Details | Description, screenshots, version, licence and release notes |
