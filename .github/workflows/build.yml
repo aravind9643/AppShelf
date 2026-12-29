@@ -17,7 +17,7 @@ jobs:
         env: { APPSHELF_ALLOW_INSTALL: 1 }
 
   managers:
-    name: ${{ matrix.id }}
+    name: ${{ matrix.id }}${{ matrix.limited && ' without administrator rights' || '' }}
     runs-on: windows-2025
     timeout-minutes: 20
     strategy:
@@ -33,7 +33,13 @@ jobs:
           - { id: choco, package: jq, old: 'choco install jq --version=1.7.1 -y' }
           - { id: pwsh, package: powershell-yaml, old: 'Install-PSResource powershell-yaml -Version 0.4.7 -TrustRepository' }
           - { id: powershell, package: powershell-yaml, old: 'powershell -NoProfile -Command "Install-Module powershell-yaml -RequiredVersion 0.4.7 -Scope CurrentUser -Force"' }
-          - { id: vcpkg, package: argparse }
+          # The runner says yes to Windows permission prompts by itself, so without administrator rights this takes the same path as a normal PC.
+          - { id: choco, package: jq, limited: true, old: 'Start-Process choco -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList "install jq --version=1.7.1 -y"' }
+          - { id: store, package: NanaZip }
+          # Raises the revision in the catalogue after installing, as vcpkg does for a new build of the same version.
+          - id: vcpkg
+            package: argparse
+            old: '$r = $env:VCPKG_INSTALLATION_ROOT; & "$r\vcpkg.exe" install argparse --classic; $f = "$r\ports\argparse\vcpkg.json"; $j = Get-Content $f -Raw | ConvertFrom-Json -AsHashtable; $j["port-version"] = 99; $j | ConvertTo-Json -Depth 9 | Set-Content $f'
           # Installs 1.7.1 from a changed copy of the catalogue entry, then puts the entry back. The hash is for the new version.
           - id: scoop
             package: jq
@@ -46,11 +52,34 @@ jobs:
       - if: matrix.setup
         shell: pwsh
         run: ${{ matrix.setup }}
-      - run: dotnet test tests/AppShelf.Tests --filter Category=Manager
+      - if: ${{ !matrix.limited }}
+        run: dotnet test tests/AppShelf.Tests --filter Category=Manager
         env:
           APPSHELF_MANAGER: ${{ matrix.id }}
           APPSHELF_PACKAGE: ${{ matrix.package }}
           APPSHELF_OLD: ${{ matrix.old }}
+      - if: matrix.limited
+        shell: pwsh
+        env:
+          APPSHELF_MANAGER: ${{ matrix.id }}
+          APPSHELF_PACKAGE: ${{ matrix.package }}
+          APPSHELF_OLD: ${{ matrix.old }}
+        run: |
+          dotnet build tests/AppShelf.Tests -v q
+          $run = "$env:RUNNER_TEMP\limited.ps1"; $log = "$env:RUNNER_TEMP\limited.log"
+          @"
+          Set-Location '$PWD'
+          `$env:APPSHELF_MANAGER = '$env:APPSHELF_MANAGER'; `$env:APPSHELF_PACKAGE = '$env:APPSHELF_PACKAGE'; `$env:APPSHELF_LIMITED = '1'
+          `$env:APPSHELF_OLD = '$($env:APPSHELF_OLD.Replace("'", "''"))'
+          & '$((Get-Command dotnet).Source)' test tests/AppShelf.Tests --no-build --filter Category=Manager *> '$log'
+          "exit `$LASTEXITCODE" >> '$log'
+          "@ | Set-Content $run
+          $action = New-ScheduledTaskAction -Execute (Get-Command pwsh).Source -Argument "-NoProfile -File `"$run`""
+          Register-ScheduledTask limited -Action $action -Principal (New-ScheduledTaskPrincipal -UserId (whoami) -LogonType Interactive -RunLevel Limited) | Out-Null
+          Start-ScheduledTask limited
+          for ($i = 0; $i -lt 300 -and -not ((Test-Path $log) -and (Select-String -Path $log -Pattern '^exit \d' -Quiet)); $i++) { Start-Sleep 1 }
+          if (Test-Path $log) { Get-Content $log } else { Get-ScheduledTaskInfo limited; throw 'The task did not start' }
+          if (-not (Select-String -Path $log -Pattern '^exit 0' -Quiet)) { throw 'The test failed' }
 
   installer:
     name: Test, build and try the installer
@@ -104,10 +133,30 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: installer, path: artifacts/*.msi, if-no-files-found: error }
 
+  self-update:
+    name: Update from inside the app
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { global-json-file: global.json }
+      - name: Install this code as version 0.9.0
+        shell: pwsh
+        run: |
+          dotnet publish src/AppShelf.App -c Release -o artifacts\AppShelf -v q -p:Version=0.9.0
+          dotnet build installer -c Release -v q -p:Version=0.9.0
+          $p = Start-Process msiexec "/i `"$((Get-ChildItem artifacts\*.msi).FullName)`" /qn" -Wait -PassThru
+          if ($p.ExitCode) { throw "Install failed: $($p.ExitCode)" }
+      - name: Press Update
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: ./tests/self-update.ps1 -Latest (gh release view --repo $env:GITHUB_REPOSITORY --json tagName --jq .tagName).TrimStart('v')
+
   release:
     name: Publish the release
     if: github.ref_type == 'tag'
-    needs: [live, managers, installer]
+    needs: [live, managers, installer, self-update]
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:

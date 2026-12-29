@@ -216,6 +216,40 @@ public sealed class LiveTests
         Assert.Empty(picks.Except(await _winget.ExistingAsync(picks)));
     }
 
+    /// <summary>The whole path of "Close and update", with a real app that is running. Changes the PC, so CI runs it.</summary>
+    [Fact]
+    public async Task Updates_a_running_app_only_after_closing_it()
+    {
+        if (Environment.GetEnvironmentVariable("APPSHELF_ALLOW_INSTALL") != "1") return;
+        const string id = "junegunn.fzf";
+        var r = await Cli.RunAsync("winget.exe", ["install", "--id", id, "-e", "--version", "0.60.0", "--source", "winget", "--accept-source-agreements", "--accept-package-agreements", "--disable-interactivity"], TimeSpan.FromMinutes(4), default);
+        var old = (await _winget.ListInstalledAsync()).FirstOrDefault(p => p.Id == id);
+        Assert.True(old is { HasUpdate: true }, $"{old}\n{r.Output}");
+        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WinGet\Packages");
+        var exe = Directory.EnumerateFiles(root, "fzf.exe", SearchOption.AllDirectories).First();
+        // Reads its list from here, so it waits until this end closes.
+        using var running = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "--filter x") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true })!;
+        var q = new OperationQueue(_ => _winget);
+        async Task<Operation> Do(OperationKind kind)
+        {
+            var op = q.Add(kind, old!);
+            for (int i = 0; op.IsActive && i < 900; i++) await Task.Delay(200);
+            return op;
+        }
+
+        var blocked = await Do(OperationKind.Update);
+        Assert.True(blocked is { State: OperationState.Failed, IsInUse: true }, blocked.Progress.Text);
+        Assert.False(running.HasExited);
+        Assert.True(File.Exists(exe));
+
+        await InUse.CloseAsync(InUse.Find(id), TimeSpan.FromSeconds(2));
+        var done = await Do(OperationKind.Update);
+        Assert.True(done.State == OperationState.Succeeded, done.Progress.Text);
+        var now = (await _winget.ListInstalledAsync()).First(p => p.Id == id);
+        Assert.True(!now.HasUpdate && now.InstalledVersion != "0.60.0", $"{now}");
+        Assert.Equal(OperationState.Succeeded, (await Do(OperationKind.Uninstall)).State);
+    }
+
     /// <summary>Changes the PC, so it runs only where APPSHELF_ALLOW_INSTALL is set, such as in CI.</summary>
     [Fact]
     public async Task Installs_and_uninstalls_a_real_app()

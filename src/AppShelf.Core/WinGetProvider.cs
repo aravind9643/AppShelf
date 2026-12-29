@@ -166,7 +166,7 @@ public sealed class WinGetProvider(Func<bool> includeStore, Func<bool> interacti
     public Task<string> RunAsync(OperationKind kind, AppPackage package, IProgress<OperationProgress> progress, CancellationToken ct = default) => Call(async () =>
     {
         progress.Report(new("Preparing"));
-        if (kind != OperationKind.Install && InUse.Problem(package.Id) is { } running) throw new PackageException(running);
+        if (kind != OperationKind.Install) InUse.Check(package.Id);
         var target = await GetAsync(package, kind != OperationKind.Install, ct);
         if (kind == OperationKind.Uninstall)
         {

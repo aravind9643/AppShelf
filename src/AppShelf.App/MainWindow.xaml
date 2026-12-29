@@ -33,7 +33,7 @@
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
                 <Grid MaxWidth="1160" Padding="36,0">
                     <InfoBar IsOpen="{x:Bind Updates.NoticeOpen, Mode=TwoWay}" Message="{x:Bind Updates.AvailableText, Mode=OneWay}" Severity="Informational" Margin="0,16,0,0">
-                        <InfoBar.ActionButton><Button Content="{x:Bind Updates.InstallLabel}" Command="{x:Bind Updates.InstallCommand}" /></InfoBar.ActionButton>
+                        <InfoBar.ActionButton><Button x:Name="UpdateNow" Content="{x:Bind Updates.InstallLabel}" Command="{x:Bind Updates.InstallCommand}" /></InfoBar.ActionButton>
                         <InfoBar.Content><ProgressBar Value="{x:Bind Updates.Progress, Mode=OneWay}" Visibility="{x:Bind Updates.IsDownloading, Mode=OneWay}" Margin="0,0,0,16" AutomationProperties.Name="Download progress" /></InfoBar.Content>
                     </InfoBar>
                 </Grid>

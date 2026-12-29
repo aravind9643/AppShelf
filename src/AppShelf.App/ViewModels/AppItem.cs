@@ -14,7 +14,7 @@ public partial class AppItem : ObservableObject
      NotifyCanExecuteChangedFor(nameof(ActCommand), nameof(UninstallCommand))]
     public partial AppPackage Package { get; set; }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsWorking), nameof(Problem), nameof(QuietSubtitle), nameof(StatusText), nameof(Percent), nameof(IsIndeterminate)), NotifyCanExecuteChangedFor(nameof(ActCommand), nameof(UninstallCommand))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsWorking), nameof(Problem), nameof(IsInUse), nameof(CloseLabel), nameof(CloseName), nameof(QuietSubtitle), nameof(StatusText), nameof(Percent), nameof(IsIndeterminate)), NotifyCanExecuteChangedFor(nameof(ActCommand), nameof(UninstallCommand))]
     public partial Operation? Operation { get; set; }
 
     public string Name => Package.Name;
@@ -31,7 +31,11 @@ public partial class AppItem : ObservableObject
 
     public bool IsWorking => Operation?.IsActive == true;
     /// <summary>Why the last task failed. Goes away when the next one starts.</summary>
-    public string Problem => Operation is { State: OperationState.Failed } o ? $"{o.Kind} failed. {o.Progress.Text}" : "";
+    public string Problem => _closeProblem.Length > 0 ? _closeProblem : Operation is { State: OperationState.Failed } o ? $"{o.Kind} failed. {o.Progress.Text}" : "";
+    string _closeProblem = "";
+    public bool IsInUse => Operation is { State: OperationState.Failed, IsInUse: true };
+    public string CloseLabel => Operation?.Kind == OperationKind.Uninstall ? "Close and uninstall" : "Close and update";
+    public string CloseName => $"{CloseLabel} {Name}";
     public string QuietSubtitle => Problem.Length > 0 ? "" : Subtitle;
     public string StatusText => Operation?.Progress.Text ?? "";
     public double Percent => Operation?.Progress.Percent ?? 0;
@@ -54,6 +58,26 @@ public partial class AppItem : ObservableObject
             _s.Queue.Add(OperationKind.Uninstall, Package);
     }
 
+    /// <summary>Closes the app's running programs, after asking, and repeats the task that they blocked.</summary>
+    [RelayCommand]
+    async Task CloseAndRetry()
+    {
+        if (Operation is not { IsInUse: true, IsActive: false } blocked) return;
+        var running = await Task.Run(() => InUse.Find(Package.Id));
+        if (running.Count > 0)
+        {
+            var names = InUse.Names(running);
+            if (!await Ui.ConfirmAsync($"Close {names}?", $"Anything started from {names} also stops, such as a development server in a terminal. Unsaved work there may be lost.", CloseLabel)) return;
+            _closeProblem = "";
+            try { await InUse.CloseAsync(running, TimeSpan.FromSeconds(10)); }
+            catch (PackageException e) { _closeProblem = e.Message; }
+            OnPropertyChanged(nameof(Problem));
+            OnPropertyChanged(nameof(QuietSubtitle));
+            if (_closeProblem.Length > 0) return;
+        }
+        _s.Queue.Add(blocked.Kind, Package);
+    }
+
     [RelayCommand] void Cancel() { if (Operation is { } o) _s.Queue.Cancel(o); }
     [RelayCommand] void Open() => App.Window.ShowDetails(this);
 
@@ -63,9 +87,13 @@ public partial class AppItem : ObservableObject
     /// <summary>Progress lives inside the operation, so every step has to be announced from here.</summary>
     public void OperationChanged(Operation op)
     {
+        _closeProblem = "";
         if (Operation != op) { Operation = op; return; }
         OnPropertyChanged(nameof(IsWorking));
         OnPropertyChanged(nameof(Problem));
+        OnPropertyChanged(nameof(IsInUse));
+        OnPropertyChanged(nameof(CloseLabel));
+        OnPropertyChanged(nameof(CloseName));
         OnPropertyChanged(nameof(QuietSubtitle));
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(Percent));

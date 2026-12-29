@@ -60,8 +60,9 @@ public sealed class ManagerParsingTests
     [Fact]
     public void Vcpkg_reads_libraries_and_updates()
     {
-        var list = VcpkgProvider.Parse("""{"zlib:x64-windows":{"package_name":"zlib","triplet":"x64-windows","version":"1.2","port_version":0,"features":[],"desc":["A library"]}}""",
-            "The following packages differ from their port versions:\n    zlib:x64-windows                 1.2 -> 1.3\n");
+        var list = VcpkgProvider.Parse("""{"zlib:x64-windows":{"package_name":"zlib","triplet":"x64-windows","version":"1.2","port_version":1,"features":[],"desc":["A library"]}}""",
+            "The following packages differ from their port versions:\n    zlib:x64-windows                 1.2#1 -> 1.3\n");
+        Assert.Equal("1.2#1", list[0].InstalledVersion);
         Assert.Equal(("zlib:x64-windows", "1.3", true), (list[0].Id, list[0].AvailableVersion, list[0].HasUpdate));
     }
 
@@ -105,7 +106,7 @@ public sealed class ManagerParsingTests
     }
 
     [Fact]
-    public void A_running_app_is_noticed_before_its_files_are_touched()
+    public async Task A_running_app_is_noticed_and_can_be_closed()
     {
         var dir = Directory.CreateTempSubdirectory("appshelf").FullName;
         try
@@ -113,15 +114,24 @@ public sealed class ManagerParsingTests
             var app = Directory.CreateDirectory(Path.Combine(dir, "some.app_Source", "bin")).FullName;
             var exe = Path.Combine(app, "sample.exe");
             File.Copy(Path.Combine(Environment.SystemDirectory, "PING.EXE"), exe);
-            Assert.Null(InUse.Problem("some.app", [dir]));
+            Assert.Empty(InUse.Find("some.app", [dir]));
             using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "-n 30 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false })!;
             try
             {
-                Assert.StartsWith("sample.exe is running", InUse.Problem("some.app", [dir]));
-                Assert.Null(InUse.Problem("some", [dir])); // another app whose id only begins the same
+                var running = InUse.Find("some.app", [dir]);
+                Assert.Equal("sample.exe", InUse.Names(running));
+                Assert.Empty(InUse.Find("some", [dir])); // another app whose id only begins the same
+
+                // A reused process number must never close somebody else's program.
+                await InUse.CloseAsync([running[0] with { Started = running[0].Started.AddSeconds(-5) }], TimeSpan.FromSeconds(1));
+                Assert.False(p.HasExited);
+
+                await InUse.CloseAsync(running, TimeSpan.FromSeconds(1));
+                Assert.True(p.WaitForExit(5000));
+                await InUse.CloseAsync(running, TimeSpan.FromSeconds(1)); // already closed is fine
             }
-            finally { p.Kill(); p.WaitForExit(); }
-            Assert.Null(InUse.Problem("some.app", [dir]));
+            finally { if (!p.HasExited) p.Kill(); p.WaitForExit(); }
+            Assert.Empty(InUse.Find("some.app", [dir]));
         }
         finally { Directory.Delete(dir, true); }
     }
@@ -178,7 +188,8 @@ public sealed class ManagerRoundTrip
         using var http = new HttpClient();
         http.DefaultRequestHeaders.UserAgent.ParseAdd("AppShelf");
         IPackageProvider[] all = [new NpmProvider(http), new BunProvider(http), new PipProvider(http), new UvProvider(http), new CargoProvider(http), new DotNetToolProvider(http), new ChocolateyProvider(http), new WindowsPowerShellProvider(http), new PowerShell7Provider(http), new VcpkgProvider(http), new ScoopProvider(http)];
-        var p = all.First(x => x.Id == manager);
+        IPackageProvider p = manager == "store" ? new WinGetProvider(() => true, () => false) : all.First(x => x.Id == manager);
+        if (Environment.GetEnvironmentVariable("APPSHELF_LIMITED") == "1") Assert.False(Environment.IsPrivilegedProcess, "this run must not have administrator rights");
         Assert.True(await p.IsAvailableAsync(), $"{manager} was not found");
         var name = Environment.GetEnvironmentVariable("APPSHELF_PACKAGE")!;
         var queue = new OperationQueue(_ => p);

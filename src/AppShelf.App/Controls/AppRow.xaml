@@ -9,6 +9,7 @@
             <TextBlock Text="{x:Bind Item.Name, Mode=OneWay}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
             <TextBlock Text="{x:Bind Item.QuietSubtitle, Mode=OneWay}" Visibility="{x:Bind app:Ui.VisibleIfText(Item.QuietSubtitle), Mode=OneWay}" Style="{StaticResource Quiet}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
             <TextBlock Text="{x:Bind Item.Problem, Mode=OneWay}" Visibility="{x:Bind app:Ui.VisibleIfText(Item.Problem), Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" MaxLines="3" AutomationProperties.LiveSetting="Polite" />
+            <HyperlinkButton Padding="0,2" Content="{x:Bind Item.CloseLabel, Mode=OneWay}" Command="{x:Bind Item.CloseAndRetryCommand, Mode=OneWay}" Visibility="{x:Bind app:Ui.VisibleIf(Item.IsInUse), Mode=OneWay}" AutomationProperties.Name="{x:Bind Item.CloseName, Mode=OneWay}" />
         </StackPanel>
         <StackPanel Grid.Column="2" VerticalAlignment="Center">
             <TextBlock Text="{x:Bind Item.VersionText, Mode=OneWay}" Visibility="{x:Bind app:Ui.VisibleIfText(Item.VersionText), Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Right" MaxWidth="230" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />

@@ -7,6 +7,8 @@ public sealed class Operation(OperationKind kind, AppPackage package)
     public AppPackage Package => package;
     public OperationState State { get; internal set; }
     public OperationProgress Progress { get; internal set; } = new("Waiting");
+    /// <summary>It failed only because the app is running.</summary>
+    public bool IsInUse { get; internal set; }
     public DateTime Time { get; internal set; } = DateTime.Now;
     public bool IsActive => State is OperationState.Queued or OperationState.Running;
 }
@@ -70,6 +72,7 @@ public sealed class OperationQueue(Func<string, IPackageProvider> provider)
                 Finish(op, OperationState.Succeeded, note.Length > 0 ? note : op.Kind switch { OperationKind.Install => "Installed", OperationKind.Update => "Updated", _ => "Uninstalled" });
             }
             catch (OperationCanceledException) { Finish(op, OperationState.Cancelled, "Cancelled"); }
+            catch (InUseException e) { op.IsInUse = true; Finish(op, OperationState.Failed, e.Message); }
             catch (PackageException e) { Finish(op, OperationState.Failed, e.Message); }
             catch (Exception e) { Finish(op, OperationState.Failed, $"Something went wrong: {e.Message}"); } // one failure must not stop the queue
         }
