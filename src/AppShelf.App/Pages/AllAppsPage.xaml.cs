@@ -11,7 +11,7 @@ namespace AppShelf.Pages;
 [ObservableObject]
 public sealed partial class AllAppsPage : Page
 {
-    const string AnyLetter = "A to Z", Other = "0-9 and symbols";
+    const string AnyLetter = "All", Other = "0-9";
     static string _filter = "", _letter = AnyLetter;
     readonly DispatcherQueueTimer _typing;
     IReadOnlyList<AppItem> _all = [];
@@ -28,8 +28,9 @@ public sealed partial class AllAppsPage : Page
         _typing.Interval = TimeSpan.FromMilliseconds(200);
         _typing.IsRepeating = false;
         _typing.Tick += (_, _) => Filter();
-        LetterBox.ItemsSource = Enumerable.Range('A', 26).Select(c => ((char)c).ToString()).Prepend(AnyLetter).Append(Other).ToList();
-        LetterBox.SelectedItem = _letter;
+        var letter = _letter;
+        foreach (var l in Enumerable.Range('A', 26).Select(c => ((char)c).ToString()).Prepend(AnyLetter).Append(Other)) Letters.Items.Add(new SelectorBarItem { Text = l });
+        Letters.SelectedItem = Letters.Items.First(i => i.Text == letter);
         FilterBox.Text = _filter;
         Load();
     }
@@ -54,7 +55,6 @@ public sealed partial class AllAppsPage : Page
     }
 
     void FilterChanged(object sender, TextChangedEventArgs e) { _filter = FilterBox.Text; _typing.Start(); }
-    void LetterChanged(object sender, SelectionChangedEventArgs e) { _letter = LetterBox.SelectedItem as string ?? AnyLetter; Filter(); }
+    void LetterChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs e) { _letter = sender.SelectedItem?.Text ?? AnyLetter; Filter(); }
     void Retry(object sender, RoutedEventArgs e) => Load();
-    void Open(object sender, ItemClickEventArgs e) => App.Window.ShowDetails((AppItem)e.ClickedItem);
 }

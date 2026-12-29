@@ -1,46 +1,58 @@
-<Page x:Class="AppShelf.Pages.DetailsPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:app="using:AppShelf" xmlns:c="using:AppShelf.Controls" xmlns:vm="using:AppShelf.ViewModels">
+<Page x:Class="AppShelf.Pages.DetailsPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:app="using:AppShelf" xmlns:c="using:AppShelf.Controls" xmlns:vm="using:AppShelf.ViewModels" SizeChanged="Reflow">
     <ScrollViewer>
         <!-- The Grid matters: directly inside a ScrollViewer, MaxWidth pushes the content off-centre in wide windows. -->
         <Grid>
-        <StackPanel Padding="36,24,36,36" Spacing="24" MaxWidth="1000">
-            <Grid ColumnSpacing="24">
+        <StackPanel Padding="40,36,40,40" Spacing="24" MaxWidth="1240">
+            <!-- The app stands on its shelf, as on Discover. -->
+            <Grid ColumnSpacing="28">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                <c:AppIcon Item="{x:Bind Item, Mode=OneWay}" Width="96" Height="96" VerticalAlignment="Top" />
-                <StackPanel Grid.Column="1" Spacing="4">
-                    <TextBlock Text="{x:Bind Item.Name, Mode=OneWay}" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
-                    <TextBlock Text="{x:Bind Details.Publisher, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="{x:Bind app:Ui.VisibleIfText(Details.Publisher), Mode=OneWay, FallbackValue=Collapsed}" />
-                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
-                        <c:ActionButton Item="{x:Bind Item, Mode=OneWay}" Prominent="True" />
-                        <Button Content="Uninstall" Command="{x:Bind Item.UninstallCommand, Mode=OneWay}" Visibility="{x:Bind Item.IsInstalled, Mode=OneWay}" />
-                        <Button Content="Website" Click="OpenWebsite" Visibility="{x:Bind app:Ui.VisibleIfText(Details.Homepage), Mode=OneWay, FallbackValue=Collapsed}" />
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="8" /><RowDefinition Height="8" /></Grid.RowDefinitions>
+                <c:AppIcon Item="{x:Bind Item, Mode=OneWay}" Standing="True" Width="128" Height="128" Margin="20,0,0,0" VerticalAlignment="Bottom" />
+                <StackPanel Grid.Column="1" Margin="0,0,0,20" VerticalAlignment="Bottom">
+                    <TextBlock Text="{x:Bind Item.Name, Mode=OneWay}" Style="{StaticResource PageTitle}" TextWrapping="Wrap" MaxLines="2" />
+                    <TextBlock Text="{x:Bind Details.Publisher, Mode=OneWay}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" MinHeight="20" />
+                    <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,16,0,0">
+                        <c:ActionButton Item="{x:Bind Item, Mode=OneWay}" Prominent="True" Edge="Left" BusyWidth="220" />
+                        <Button Content="Uninstall" Height="32" Padding="12,0" Command="{x:Bind Item.UninstallCommand, Mode=OneWay}" Visibility="{x:Bind CanRemove(Item.IsInstalled, Item.IsWorking), Mode=OneWay}" />
                     </StackPanel>
                 </StackPanel>
+                <Border Grid.Row="1" Grid.ColumnSpan="2" Background="{ThemeResource ShelfBrush}" CornerRadius="4" />
+                <Border Grid.Row="2" Grid.ColumnSpan="2" Margin="6,0" Background="{ThemeResource ShelfShadeBrush}" CornerRadius="0,0,6,6" />
             </Grid>
-            <InfoBar IsOpen="{x:Bind app:Ui.HasText(Item.Problem), Mode=OneWay}" IsClosable="False" Severity="Error" Message="{x:Bind Item.Problem, Mode=OneWay}">
+            <InfoBar IsOpen="{x:Bind app:Ui.HasText(Item.Problem), Mode=OneWay}" Visibility="{x:Bind app:Ui.VisibleIfText(Item.Problem), Mode=OneWay}" IsClosable="False" Severity="Error" Message="{x:Bind Item.Problem, Mode=OneWay}">
                 <InfoBar.ActionButton><Button Content="{x:Bind Item.CloseLabel, Mode=OneWay}" Command="{x:Bind Item.CloseAndRetryCommand, Mode=OneWay}" Visibility="{x:Bind app:Ui.VisibleIf(Item.IsInUse), Mode=OneWay}" AutomationProperties.Name="{x:Bind Item.CloseName, Mode=OneWay}" /></InfoBar.ActionButton>
             </InfoBar>
-            <Border Style="{StaticResource Card}">
-                <Grid ColumnSpacing="24">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="2*" /></Grid.ColumnDefinitions>
-                    <StackPanel><TextBlock Text="Version" Style="{StaticResource Quiet}" /><TextBlock Text="{x:Bind Version, Mode=OneWay}" TextWrapping="Wrap" /></StackPanel>
-                    <StackPanel Grid.Column="1"><TextBlock Text="Licence" Style="{StaticResource Quiet}" /><TextBlock Text="{x:Bind License, Mode=OneWay}" TextWrapping="Wrap" /></StackPanel>
-                    <StackPanel Grid.Column="2"><TextBlock Text="Source" Style="{StaticResource Quiet}" /><TextBlock Text="{x:Bind Item.SourceName, Mode=OneWay}" TextWrapping="Wrap" /></StackPanel>
-                    <StackPanel Grid.Column="3"><TextBlock Text="Package ID" Style="{StaticResource Quiet}" /><TextBlock Text="{x:Bind Item.Package.Id, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True" /></StackPanel>
-                </Grid>
-            </Border>
             <ProgressBar IsIndeterminate="True" Visibility="{x:Bind IsLoading, Mode=OneWay}" AutomationProperties.Name="Loading details" />
-            <InfoBar IsOpen="{x:Bind HasProblem, Mode=OneWay}" IsClosable="False" Severity="Warning" Message="{x:Bind Problem, Mode=OneWay}" />
+            <InfoBar IsOpen="{x:Bind HasProblem, Mode=OneWay}" Visibility="{x:Bind HasProblem, Mode=OneWay}" IsClosable="False" Severity="Warning" Message="{x:Bind Problem, Mode=OneWay}" />
+            <Grid x:Name="Body" ColumnSpacing="40" RowSpacing="24">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition x:Name="SideColumn" Width="300" /></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                <StackPanel Spacing="24">
             <ScrollViewer x:Name="ShotsScroller" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" Visibility="Collapsed" IsTabStop="True" AutomationProperties.Name="Screenshots">
                 <StackPanel x:Name="Shots" Orientation="Horizontal" Spacing="12" Padding="0,0,0,16" />
             </ScrollViewer>
             <TextBlock Text="{x:Bind Details.Description, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True" MaxWidth="760" HorizontalAlignment="Left" />
             <StackPanel Spacing="8" Visibility="{x:Bind app:Ui.VisibleIfText(Details.ReleaseNotes), Mode=OneWay, FallbackValue=Collapsed}">
-                <TextBlock Text="What's new" Style="{StaticResource SubtitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock Text="What's new" Style="{StaticResource Section}" />
                 <TextBlock Text="{x:Bind Details.ReleaseNotes, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True" MaxLines="30" TextTrimming="WordEllipsis" MaxWidth="760" HorizontalAlignment="Left" />
                 <HyperlinkButton Content="Full release notes" Click="OpenNotes" Padding="0" Visibility="{x:Bind app:Ui.VisibleIfText(Details.ReleaseNotesUrl), Mode=OneWay, FallbackValue=Collapsed}" />
             </StackPanel>
             <TextBlock Text="{x:Bind Tags, Mode=OneWay}" Style="{StaticResource Quiet}" Visibility="{x:Bind app:Ui.VisibleIfText(Tags), Mode=OneWay}" />
-            <TextBlock Style="{StaticResource Quiet}" Text="By installing an app you accept its publisher's licence terms." />
+                </StackPanel>
+                <StackPanel x:Name="Side" Grid.Column="1" Spacing="12">
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel Spacing="16">
+                            <StackPanel Spacing="2"><TextBlock Text="Version" Style="{StaticResource Quiet}" /><TextBlock Text="{x:Bind Version, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True" /></StackPanel>
+                            <StackPanel Spacing="2" Visibility="{x:Bind Item.HasUpdate, Mode=OneWay}"><TextBlock Text="Installed version" Style="{StaticResource Quiet}" /><TextBlock Text="{x:Bind Item.Package.InstalledVersion, Mode=OneWay}" TextWrapping="Wrap" /></StackPanel>
+                            <StackPanel Spacing="2"><TextBlock Text="Licence" Style="{StaticResource Quiet}" /><TextBlock Text="{x:Bind License, Mode=OneWay}" TextWrapping="Wrap" /></StackPanel>
+                            <StackPanel Spacing="2"><TextBlock Text="Source" Style="{StaticResource Quiet}" /><TextBlock Text="{x:Bind Item.SourceName, Mode=OneWay}" TextWrapping="Wrap" /></StackPanel>
+                            <StackPanel Spacing="2"><TextBlock Text="Package ID" Style="{StaticResource Quiet}" /><TextBlock Text="{x:Bind Item.Package.Id, Mode=OneWay}" TextWrapping="Wrap" IsTextSelectionEnabled="True" /></StackPanel>
+                            <HyperlinkButton Content="Visit website" Click="OpenWebsite" Padding="0" Visibility="{x:Bind app:Ui.VisibleIfText(Details.Homepage), Mode=OneWay, FallbackValue=Collapsed}" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Style="{StaticResource Quiet}" Text="By installing an app you accept its publisher's licence terms." />
+                </StackPanel>
+            </Grid>
         </StackPanel>
         </Grid>
     </ScrollViewer>

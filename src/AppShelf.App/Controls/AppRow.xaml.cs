@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace AppShelf.Controls;
 
-public enum RowMode { Search, Installed, Update, Ignored }
+public enum RowMode { Installed, Update, Ignored }
 
 public sealed partial class AppRow : UserControl
 {
@@ -46,6 +46,14 @@ public sealed partial class AppRow : UserControl
         Hide.Visibility = Ui.VisibleIf(_mode is RowMode.Update or RowMode.Ignored && !working);
         Hide.Content = _mode == RowMode.Ignored ? "Show again" : "Ignore";
         AutomationProperties.SetName(Hide, $"{Hide.Content} {Item?.Name}");
+    }
+
+    /// <summary>In a narrow window the name matters more than where it came from.</summary>
+    void Reflow(object sender, SizeChangedEventArgs e)
+    {
+        MainColumn.MinWidth = e.NewSize.Width < 700 ? 0 : 92; // keeps versions in line whether or not a row has a button
+        SourceColumn.Width = new(e.NewSize.Width < 860 ? 0 : 130);
+        VersionColumn.Width = new(e.NewSize.Width < 700 ? 130 : 230);
     }
 
     void ToggleIgnored(object sender, RoutedEventArgs e) { if (Item is { } i) App.Services.Library.SetIgnored(i, _mode == RowMode.Update); }

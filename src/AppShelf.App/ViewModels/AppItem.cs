@@ -10,11 +10,11 @@ public partial class AppItem : ObservableObject
     readonly Services _s;
     public AppItem(Services s, AppPackage package) { _s = s; Package = package; }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Name), nameof(Subtitle), nameof(QuietSubtitle), nameof(Summary), nameof(SourceName), nameof(VersionText), nameof(ActionLabel), nameof(CanAct), nameof(IsInstalled), nameof(HasUpdate), nameof(ActionName), nameof(UninstallName)),
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Name), nameof(Subtitle), nameof(QuietSubtitle), nameof(Summary), nameof(SourceName), nameof(VersionText), nameof(VersionFrom), nameof(VersionTo), nameof(SourceAndVersion), nameof(ShowInstall), nameof(ShowUpdate), nameof(ShowInstalled), nameof(ActionLabel), nameof(CanAct), nameof(IsInstalled), nameof(HasUpdate), nameof(ActionName), nameof(UninstallName)),
      NotifyCanExecuteChangedFor(nameof(ActCommand), nameof(UninstallCommand))]
     public partial AppPackage Package { get; set; }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsWorking), nameof(Problem), nameof(IsInUse), nameof(CloseLabel), nameof(CloseName), nameof(QuietSubtitle), nameof(StatusText), nameof(Percent), nameof(IsIndeterminate)), NotifyCanExecuteChangedFor(nameof(ActCommand), nameof(UninstallCommand))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsWorking), nameof(ShowInstall), nameof(ShowUpdate), nameof(ShowInstalled), nameof(Problem), nameof(IsInUse), nameof(CloseLabel), nameof(CloseName), nameof(QuietSubtitle), nameof(StatusText), nameof(Percent), nameof(IsIndeterminate)), NotifyCanExecuteChangedFor(nameof(ActCommand), nameof(UninstallCommand))]
     public partial Operation? Operation { get; set; }
 
     public string Name => Package.Name;
@@ -28,6 +28,15 @@ public partial class AppItem : ObservableObject
     public bool HasUpdate => Package.HasUpdate;
     public bool IsIgnored => _s.Settings.Ignored.Contains(Package.Key);
     public string VersionText => HasUpdate ? $"{Package.InstalledVersion}  →  {Package.AvailableVersion}" : Package.InstalledVersion ?? Package.AvailableVersion ?? "";
+
+    public string VersionFrom => HasUpdate ? $"{Package.InstalledVersion}  →  " : "";
+    public string VersionTo => HasUpdate ? Package.AvailableVersion ?? "" : Package.InstalledVersion ?? Package.AvailableVersion ?? "";
+    public string SourceAndVersion => VersionTo.Length > 0 ? $"{SourceName}  ·  {VersionTo}" : SourceName;
+
+    // Exactly one of these three, or progress, fills the action slot.
+    public bool ShowInstall => !IsWorking && !IsInstalled;
+    public bool ShowUpdate => !IsWorking && HasUpdate;
+    public bool ShowInstalled => !IsWorking && IsInstalled && !HasUpdate;
 
     public bool IsWorking => Operation?.IsActive == true;
     /// <summary>Why the last task failed. Goes away when the next one starts.</summary>
@@ -90,6 +99,9 @@ public partial class AppItem : ObservableObject
         _closeProblem = "";
         if (Operation != op) { Operation = op; return; }
         OnPropertyChanged(nameof(IsWorking));
+        OnPropertyChanged(nameof(ShowInstall));
+        OnPropertyChanged(nameof(ShowUpdate));
+        OnPropertyChanged(nameof(ShowInstalled));
         OnPropertyChanged(nameof(Problem));
         OnPropertyChanged(nameof(IsInUse));
         OnPropertyChanged(nameof(CloseLabel));
@@ -123,6 +135,10 @@ public partial class ActivityItem(Services s, Operation op, AppItem app) : Obser
         _ => op.Progress.Text
     };
     public string Glyph => op.State switch { OperationState.Succeeded => "\uE73E", OperationState.Failed => "\uE783", OperationState.Cancelled => "\uE711", OperationState.Running => "\uE896", _ => "\uE823" };
+    public Microsoft.UI.Xaml.Media.Brush GlyphBrush => (Microsoft.UI.Xaml.Media.Brush)Microsoft.UI.Xaml.Application.Current.Resources[op.State switch
+    {
+        OperationState.Succeeded => "SystemFillColorSuccessBrush", OperationState.Failed => "SystemFillColorCriticalBrush", OperationState.Running => "AccentFillColorDefaultBrush", _ => "TextFillColorSecondaryBrush"
+    }];
     public bool IsRunning => op.State == OperationState.Running;
     public bool IsActive => op.IsActive;
     public bool IsIndeterminate => op.Progress.Percent is null;

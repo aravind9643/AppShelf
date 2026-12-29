@@ -27,17 +27,17 @@ public sealed partial class MainWindow : Window
         SetTitleBar(AppTitleBar);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppShelf.ico"));
         double scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
-        AppWindow.Resize(new((int)(1220 * scale), (int)(800 * scale)));
+        AppWindow.Resize(new((int)(1320 * scale), (int)(860 * scale)));
         if (AppWindow.Presenter is OverlappedPresenter p)
         {
             p.PreferredMinimumWidth = (int)(680 * scale);
             p.PreferredMinimumHeight = (int)(520 * scale);
         }
-        ApplyTheme(App.Services.Settings.Theme);
-
+        // --page and --theme are for checking a screen without clicking there or changing the saved settings.
         var args = Environment.GetCommandLineArgs();
-        int i = Array.IndexOf(args, "--page");
-        GoTo(i > 0 && i + 1 < args.Length && Sections.ContainsKey(args[i + 1]) ? args[i + 1] : "discover");
+        string Option(string name) => Array.IndexOf(args, name) is > 0 and var i && i + 1 < args.Length ? args[i + 1] : "";
+        ApplyTheme(Option("--theme") is { Length: > 0 } theme ? theme : App.Services.Settings.Theme);
+        GoTo(Sections.ContainsKey(Option("--page")) ? Option("--page") : "discover");
         _ = Library.RefreshCommand.ExecuteAsync(null);
         _ = Library.LoadArtworkAsync();
         _ = Updates.StartAsync();
@@ -53,6 +53,7 @@ public sealed partial class MainWindow : Window
     }
 
     public void GoTo(string tag) { if (PageFrame.CurrentSourcePageType != Sections[tag]) PageFrame.Navigate(Sections[tag]); }
+    public void Browse(string collection) => PageFrame.Navigate(typeof(CollectionPage), collection);
     public void ShowDetails(AppItem item) => PageFrame.Navigate(typeof(DetailsPage), item);
 
     void Navigate(NavigationView sender, NavigationViewItemInvokedEventArgs e) => GoTo(e.IsSettingsInvoked ? "settings" : (string)e.InvokedItemContainer.Tag);
@@ -62,7 +63,8 @@ public sealed partial class MainWindow : Window
     {
         AppTitleBar.IsBackButtonEnabled = PageFrame.CanGoBack;
         var tag = Sections.FirstOrDefault(s => s.Value == e.SourcePageType).Key;
-        Nav.SelectedItem = tag == "settings" ? Nav.SettingsItem : Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => (string)i.Tag == tag);
+        // An app or a category keeps the section it was opened from.
+        if (tag is not null || e.SourcePageType == typeof(SearchPage)) Nav.SelectedItem = tag == "settings" ? Nav.SettingsItem : Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => (string)i.Tag == tag);
         if (e.SourcePageType == typeof(SearchPage)) SearchBox.Text = (string)e.Parameter;
         else if (tag is not null) SearchBox.Text = "";
     }
@@ -72,6 +74,9 @@ public sealed partial class MainWindow : Window
         var query = e.QueryText.Trim();
         if (query.Length > 0) PageFrame.Navigate(typeof(SearchPage), query);
     }
+
+    /// <summary>The title bar cuts off a box that does not fit between its buttons.</summary>
+    void FitSearch(object sender, SizeChangedEventArgs e) => SearchBox.Width = Math.Clamp(e.NewSize.Width - 500, 160, 480);
 
     void Back() { if (PageFrame.CanGoBack) PageFrame.GoBack(); }
     void GoBack(TitleBar sender, object args) => Back();

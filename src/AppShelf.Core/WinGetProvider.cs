@@ -141,6 +141,21 @@ public sealed class WinGetProvider(Func<bool> includeStore, Func<bool> interacti
         return (await FindAsync(catalog, query, ct)).Select(p => p.Id).ToHashSet();
     }, ct);
 
+    /// <summary>
+    /// Store-style packages removed here, with their Windows family names. WinGet's background service can go on
+    /// listing them after they are gone, so for these Windows itself is asked.
+    /// </summary>
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, string[]> _removed = new(StringComparer.OrdinalIgnoreCase);
+
+    bool IsGone(string id)
+    {
+        if (!_removed.TryGetValue(id, out var families)) return false;
+        var windows = new Windows.Management.Deployment.PackageManager();
+        if (!families.Any(f => windows.FindPackagesForUser("", f).Any())) return true;
+        _removed.TryRemove(id, out _); // installed again
+        return false;
+    }
+
     public Task<IReadOnlyList<AppPackage>> ListInstalledAsync(CancellationToken ct = default) => Call<IReadOnlyList<AppPackage>>(async () =>
     {
         var catalog = await ConnectAsync(CompositeSearchBehavior.LocalCatalogs, Sources, ct);
@@ -148,7 +163,7 @@ public sealed class WinGetProvider(Func<bool> includeStore, Func<bool> interacti
         foreach (var p in await FindAsync(catalog, Query(default, default, null), ct))
         {
             ct.ThrowIfCancellationRequested();
-            list.Add(ToInstalled(p));
+            if (!IsGone(p.Id)) list.Add(ToInstalled(p));
         }
         return list;
     }, ct);
@@ -192,8 +207,11 @@ public sealed class WinGetProvider(Func<bool> includeStore, Func<bool> interacti
             var options = Com.Create<UninstallOptions>("E1D9A11E-9F85-4D87-9C17-2B93143ADB8D");
             options.PackageUninstallMode = interactive() ? PackageUninstallMode.Interactive : PackageUninstallMode.Silent;
             progress.Report(new("Uninstalling"));
+            var families = new List<string>();
+            if (target.InstalledVersion?.PackageFamilyNames is { } names) for (int i = 0; i < names.Count; i++) families.Add(names[i]);
             var r = await Manager.UninstallPackageAsync(target, options).AsTask(ct);
             if (r.Status != UninstallResultStatus.Ok) throw Failure(r.Status.ToString(), r.ExtendedErrorCode, r.UninstallerErrorCode);
+            if (families.Count > 0) _removed[target.Id] = [.. families];
             return r.RebootRequired ? "Restart Windows to finish." : "";
         }
 
