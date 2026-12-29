@@ -210,6 +210,16 @@ public sealed class LiveTests
     public async Task Lists_installed_apps() => Assert.NotEmpty(await _winget.ListInstalledAsync());
 
     [Fact]
+    public async Task Lists_the_whole_catalogue()
+    {
+        var time = System.Diagnostics.Stopwatch.StartNew();
+        var all = await _winget.CatalogueAsync();
+        Assert.True(all.Count > 5000, $"only {all.Count}");
+        Assert.Contains(all, p => p is { Id: "7zip.7zip", Name.Length: > 0 });
+        Assert.True(time.Elapsed < TimeSpan.FromSeconds(30), $"{all.Count} apps took {time.Elapsed.TotalSeconds:0.0}s");
+    }
+
+    [Fact]
     public async Task Every_hand_picked_app_exists()
     {
         var picks = Collections.All.SelectMany(c => c.Picks).Concat(Collections.Spotlight).Select(p => p.Id).Distinct().ToList();

@@ -33,9 +33,11 @@ jobs:
           - { id: choco, package: jq, old: 'choco install jq --version=1.7.1 -y' }
           - { id: pwsh, package: powershell-yaml, old: 'Install-PSResource powershell-yaml -Version 0.4.7 -TrustRepository' }
           - { id: powershell, package: powershell-yaml, old: 'powershell -NoProfile -Command "Install-Module powershell-yaml -RequiredVersion 0.4.7 -Scope CurrentUser -Force"' }
-          # The runner says yes to Windows permission prompts by itself, so without administrator rights this takes the same path as a normal PC.
+          # Runs as a second administrator, who like anyone on a normal PC has no administrator rights until Windows gives permission.
+          # The runner is set to give it without showing the prompt.
           - { id: choco, package: jq, limited: true, old: 'Start-Process choco -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList "install jq --version=1.7.1 -y"' }
-          - { id: store, package: NanaZip }
+          - { id: msstore, package: WhatsApp }
+          - { id: winget, package: NanaZip }
           # Raises the revision in the catalogue after installing, as vcpkg does for a new build of the same version.
           - id: vcpkg
             package: argparse
@@ -75,7 +77,11 @@ jobs:
           "exit `$LASTEXITCODE" >> '$log'
           "@ | Set-Content $run
           $action = New-ScheduledTaskAction -Execute (Get-Command pwsh).Source -Argument "-NoProfile -File `"$run`""
-          Register-ScheduledTask limited -Action $action -Principal (New-ScheduledTaskPrincipal -UserId (whoami) -LogonType Interactive -RunLevel Limited) | Out-Null
+          $password = "A1!" + [guid]::NewGuid()
+          New-LocalUser tester -Password (ConvertTo-SecureString $password -AsPlainText -Force) | Out-Null
+          Add-LocalGroupMember Administrators -Member tester
+          foreach ($folder in "$PWD", $env:RUNNER_TEMP) { icacls $folder /grant 'tester:(OI)(CI)M' /T /Q | Out-Null }
+          Register-ScheduledTask limited -Action $action -User "$env:COMPUTERNAME\tester" -Password $password -RunLevel Limited | Out-Null
           Start-ScheduledTask limited
           for ($i = 0; $i -lt 300 -and -not ((Test-Path $log) -and (Select-String -Path $log -Pattern '^exit \d' -Quiet)); $i++) { Start-Sleep 1 }
           if (Test-Path $log) { Get-Content $log } else { Get-ScheduledTaskInfo limited; throw 'The task did not start' }

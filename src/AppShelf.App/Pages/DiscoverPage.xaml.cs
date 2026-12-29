@@ -51,5 +51,6 @@ public sealed partial class DiscoverPage : Page
         Grid.SetRow(UpdateCard, narrow ? 1 : 0);
     }
 
+    void OpenAll(object sender, RoutedEventArgs e) => App.Window.GoTo("all");
     void OpenUpdates(object sender, RoutedEventArgs e) => App.Window.GoTo(Library.HasUpdates ? "updates" : "installed");
 }

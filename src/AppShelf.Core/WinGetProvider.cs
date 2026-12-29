@@ -115,6 +115,23 @@ public sealed class WinGetProvider(Func<bool> includeStore, Func<bool> interacti
         return parts.SelectMany(p => p).ToList();
     }
 
+    /// <summary>Every app in the WinGet catalogue, names and ids only. The Microsoft Store has no such list.</summary>
+    public Task<List<AppPackage>> CatalogueAsync(CancellationToken ct = default) => Call(async () =>
+    {
+        var catalog = await ConnectAsync(CompositeSearchBehavior.RemotePackagesFromRemoteCatalogs, ["winget"], ct);
+        var result = await catalog.FindPackagesAsync(Query(default, default, null)).AsTask(ct);
+        if (result.Status != FindPackagesResultStatus.Ok) throw new PackageException("WinGet could not list its catalogue. Try again.");
+        // Reading each app is a call to another process, so a few read at once.
+        var matches = result.Matches;
+        var all = new AppPackage[matches.Count];
+        Parallel.For(0, all.Length, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ct }, i =>
+        {
+            var p = matches[i].CatalogPackage;
+            all[i] = new(Id, "winget", p.Id, p.Name);
+        });
+        return all.ToList();
+    }, ct);
+
     /// <summary>Which of these ids are in the catalogue, found with one query.</summary>
     internal Task<HashSet<string>> ExistingAsync(IEnumerable<string> ids, CancellationToken ct = default) => Call(async () =>
     {

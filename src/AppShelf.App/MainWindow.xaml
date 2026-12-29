@@ -19,11 +19,12 @@
         <NavigationView x:Name="Nav" Grid.Row="1" IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="False" OpenPaneLength="220" IsSettingsVisible="True" ItemInvoked="Navigate">
             <NavigationView.MenuItems>
                 <NavigationViewItem Content="Discover" Tag="discover"><NavigationViewItem.Icon><FontIcon Glyph="&#xE719;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="All apps" Tag="all"><NavigationViewItem.Icon><FontIcon Glyph="&#xE71D;" /></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Updates" Tag="updates">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE895;" /></NavigationViewItem.Icon>
                     <NavigationViewItem.InfoBadge><InfoBadge Value="{x:Bind Library.UpdateCount, Mode=OneWay}" Visibility="{x:Bind Library.HasUpdates, Mode=OneWay}" /></NavigationViewItem.InfoBadge>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Installed" Tag="installed"><NavigationViewItem.Icon><FontIcon Glyph="&#xE71D;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Installed" Tag="installed"><NavigationViewItem.Icon><FontIcon Glyph="&#xE977;" /></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Activity" Tag="activity">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE81C;" /></NavigationViewItem.Icon>
                     <NavigationViewItem.InfoBadge><InfoBadge Value="{x:Bind Library.ActiveCount, Mode=OneWay}" Visibility="{x:Bind Active(Library.ActiveCount), Mode=OneWay}" /></NavigationViewItem.InfoBadge>

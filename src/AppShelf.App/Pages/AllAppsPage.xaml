@@ -1,0 +1,23 @@
+<Page x:Class="AppShelf.Pages.AllAppsPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:app="using:AppShelf" xmlns:c="using:AppShelf.Controls" xmlns:vm="using:AppShelf.ViewModels">
+    <Grid Style="{StaticResource PageGrid}">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="All apps" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Text="{x:Bind Status, Mode=OneWay}" Style="{StaticResource Quiet}" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+            <TextBox x:Name="FilterBox" Grid.Column="1" Width="220" PlaceholderText="Filter by name" TextChanged="FilterChanged" VerticalAlignment="Center" AutomationProperties.Name="Filter by name" />
+            <ComboBox x:Name="LetterBox" Grid.Column="2" MinWidth="110" SelectionChanged="LetterChanged" VerticalAlignment="Center" AutomationProperties.Name="First letter" />
+        </Grid>
+        <StackPanel Grid.Row="1">
+            <ProgressBar IsIndeterminate="True" Visibility="{x:Bind app:Ui.VisibleIf(IsLoading), Mode=OneWay}" AutomationProperties.Name="Loading apps" />
+            <InfoBar IsOpen="{x:Bind app:Ui.HasText(Problem), Mode=OneWay}" IsClosable="False" Severity="Warning" Message="{x:Bind Problem, Mode=OneWay}">
+                <InfoBar.ActionButton><Button Content="Try again" Click="Retry" /></InfoBar.ActionButton>
+            </InfoBar>
+        </StackPanel>
+        <ListView SelectionMode="None" IsItemClickEnabled="True" ItemClick="Open" ItemContainerStyle="{StaticResource Row}" Grid.Row="2" ItemsSource="{x:Bind Shown, Mode=OneWay}">
+            <ListView.ItemTemplate><DataTemplate x:DataType="vm:AppItem"><c:AppRow Item="{x:Bind}" Mode="Search" /></DataTemplate></ListView.ItemTemplate>
+        </ListView>
+    </Grid>
+</Page>

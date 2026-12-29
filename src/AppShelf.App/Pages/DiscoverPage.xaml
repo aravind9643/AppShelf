@@ -38,7 +38,13 @@
                     </Grid>
                 </Border>
             </Grid>
-            <SelectorBar x:Name="Tabs" Margin="-12,0,0,0" SelectionChanged="ChangeCollection" />
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <ScrollViewer HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" Margin="-12,0,0,0">
+                    <SelectorBar x:Name="Tabs" SelectionChanged="ChangeCollection" />
+                </ScrollViewer>
+                <Button Grid.Column="1" Content="Browse all apps" Click="OpenAll" VerticalAlignment="Center" />
+            </Grid>
             <ItemsRepeater ItemsSource="{x:Bind Picks, Mode=OneWay}">
                 <ItemsRepeater.Layout><UniformGridLayout MinItemWidth="290" MinItemHeight="136" MinRowSpacing="12" MinColumnSpacing="12" ItemsStretch="Fill" /></ItemsRepeater.Layout>
                 <ItemsRepeater.ItemTemplate><DataTemplate x:DataType="vm:AppItem"><c:AppCard Item="{x:Bind}" /></DataTemplate></ItemsRepeater.ItemTemplate>

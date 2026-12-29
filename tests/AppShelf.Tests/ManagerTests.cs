@@ -188,7 +188,7 @@ public sealed class ManagerRoundTrip
         using var http = new HttpClient();
         http.DefaultRequestHeaders.UserAgent.ParseAdd("AppShelf");
         IPackageProvider[] all = [new NpmProvider(http), new BunProvider(http), new PipProvider(http), new UvProvider(http), new CargoProvider(http), new DotNetToolProvider(http), new ChocolateyProvider(http), new WindowsPowerShellProvider(http), new PowerShell7Provider(http), new VcpkgProvider(http), new ScoopProvider(http)];
-        IPackageProvider p = manager == "store" ? new WinGetProvider(() => true, () => false) : all.First(x => x.Id == manager);
+        IPackageProvider p = manager is "winget" or "msstore" ? new WinGetProvider(() => manager == "msstore", () => false) : all.First(x => x.Id == manager);
         if (Environment.GetEnvironmentVariable("APPSHELF_LIMITED") == "1") Assert.False(Environment.IsPrivilegedProcess, "this run must not have administrator rights");
         Assert.True(await p.IsAvailableAsync(), $"{manager} was not found");
         var name = Environment.GetEnvironmentVariable("APPSHELF_PACKAGE")!;
@@ -201,13 +201,17 @@ public sealed class ManagerRoundTrip
             Assert.True(op.State == OperationState.Succeeded, $"{kind}: {op.State}. {op.Progress.Text}");
         }
 
-        var hit = (await p.SearchAsync(name)).First(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        var hit = (await p.SearchAsync(name)).First(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && (p.Id != "winget" || x.Source == manager));
         await Do(OperationKind.Install, hit);
         var installed = await Find();
         Assert.True(installed is { HasUpdate: false }, $"after install: {installed}");
         Assert.Equal(hit.Key, installed!.Key); // or search would not show it as installed
         await Do(OperationKind.Uninstall, installed);
-        Assert.Null(await Find());
+        var time = System.Diagnostics.Stopwatch.StartNew();
+        var left = await Find();
+        var first = left;
+        while (left is not null && time.Elapsed < TimeSpan.FromSeconds(40)) { await Task.Delay(500); left = await Find(); }
+        Assert.True(first is null, $"still listed right after uninstalling: {first}; {(left is null ? $"gone after {time.Elapsed.TotalSeconds:0.0}s" : "and 40 s later")}");
 
         if (Environment.GetEnvironmentVariable("APPSHELF_OLD") is { Length: > 0 } old)
         {

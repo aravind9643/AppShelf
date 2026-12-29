@@ -12,7 +12,7 @@ public sealed partial class MainWindow : Window
 {
     static readonly Dictionary<string, Type> Sections = new()
     {
-        ["discover"] = typeof(DiscoverPage), ["updates"] = typeof(UpdatesPage), ["installed"] = typeof(InstalledPage), ["activity"] = typeof(ActivityPage), ["settings"] = typeof(SettingsPage)
+        ["discover"] = typeof(DiscoverPage), ["all"] = typeof(AllAppsPage), ["updates"] = typeof(UpdatesPage), ["installed"] = typeof(InstalledPage), ["activity"] = typeof(ActivityPage), ["settings"] = typeof(SettingsPage)
     };
 
     public LibraryViewModel Library { get; } = App.Services.Library;
