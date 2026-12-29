@@ -18,6 +18,8 @@ public partial class AppItem : ObservableObject
     public partial Operation? Operation { get; set; }
 
     public string Name => Package.Name;
+    /// <summary>What a screen reader says for a row in a list.</summary>
+    public override string ToString() => Name;
     public string Summary => Package.Summary;
     /// <summary>Ids of apps from no catalogue are registry keys, which mean nothing to people.</summary>
     public string Subtitle => Package.Summary.Length > 0 ? Package.Summary : Package.Source.Length == 0 || Package.Id == Package.Name ? "" : Package.Id;
@@ -73,6 +75,7 @@ public partial class ActivityItem(Services s, Operation op, AppItem app) : Obser
 {
     public Operation Operation => op;
     public AppItem App => app;
+    public override string ToString() => Title;
     public string Title => (op.Kind, op.State) switch
     {
         (OperationKind.Install, OperationState.Succeeded) => $"Installed {app.Name}",

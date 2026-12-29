@@ -10,7 +10,7 @@
             <TextBlock Text="{x:Bind Item.Subtitle, Mode=OneWay}" Visibility="{x:Bind app:Ui.VisibleIfText(Item.Subtitle), Mode=OneWay}" Style="{StaticResource Quiet}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
         </StackPanel>
         <StackPanel Grid.Column="2" VerticalAlignment="Center">
-            <TextBlock Text="{x:Bind Item.VersionText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Right" MaxWidth="230" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{x:Bind Item.VersionText, Mode=OneWay}" Visibility="{x:Bind app:Ui.VisibleIfText(Item.VersionText), Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Right" MaxWidth="230" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
             <TextBlock Text="{x:Bind Item.SourceName, Mode=OneWay}" Style="{StaticResource Quiet}" HorizontalAlignment="Right" />
         </StackPanel>
         <c:ActionButton x:Name="Main" Grid.Column="3" Item="{x:Bind Item, Mode=OneWay}" VerticalAlignment="Center" />
