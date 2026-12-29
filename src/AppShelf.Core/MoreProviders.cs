@@ -337,7 +337,7 @@ public sealed class PowerShell7Provider(HttpClient http) : GalleryProvider(http,
 /// <summary>Reads Scoop's folders directly. They are its documented layout, and its console output is only meant for people.</summary>
 public sealed partial class ScoopProvider(HttpClient http, string? root = null) : CliProvider(http, "scoop.cmd")
 {
-    readonly string _root = root ?? (Environment.GetEnvironmentVariable("SCOOP") is { Length: > 0 } r ? r : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "scoop"));
+    readonly string _root = root ?? FindRoot(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.GetEnvironmentVariable("SCOOP"));
     DateTime _refreshed;
     protected override string? Exe => Cli.FirstIn(Path.Combine(_root, "shims"), "scoop.cmd") ?? base.Exe;
     public override string Id => "scoop";
@@ -347,6 +347,25 @@ public sealed partial class ScoopProvider(HttpClient http, string? root = null) 
     protected override string Checked(string id) => SafeName().IsMatch(id) ? id : throw new PackageException($"\"{id}\" is not a valid Scoop app name.");
     static string NameOf(string id) => id[(id.IndexOf('/') + 1)..];
     protected override string[] Arguments(OperationKind kind, string id) => kind switch { OperationKind.Install => ["install", id], OperationKind.Update => ["update", NameOf(id)], _ => ["uninstall", NameOf(id)] };
+
+    /// <summary>Same order as Scoop: its environment variable, then its settings file, then the usual folder.</summary>
+    internal static string FindRoot(string profile, string? variable)
+    {
+        if (!string.IsNullOrEmpty(variable)) return variable;
+        using var config = ReadJson(Path.Combine(profile, ".config", "scoop", "config.json"));
+        return config is not null && Text(config.RootElement, "root_path") is { Length: > 0 } custom ? custom : Path.Combine(profile, "scoop");
+    }
+
+    /// <summary>The folder of the version in use. People can turn off the "current" link; then it is the newest folder.</summary>
+    static string? Current(string app)
+    {
+        var current = Path.Combine(app, "current");
+        if (Directory.Exists(current) || !Directory.Exists(app)) return current;
+        return new DirectoryInfo(app).EnumerateDirectories().Where(d => !d.Name.StartsWith('_')).MaxBy(d => d.LastWriteTimeUtc)?.FullName;
+    }
+
+    /// <summary>Scoop used to call these files manifest.json and install.json. Apps installed back then still have those.</summary>
+    static JsonDocument? ReadInstalled(string? folder, string file) => folder is null ? null : ReadJson(Path.Combine(folder, "scoop-" + file)) ?? ReadJson(Path.Combine(folder, file));
 
     string BucketFolder(string bucket)
     {
@@ -380,9 +399,9 @@ public sealed partial class ScoopProvider(HttpClient http, string? root = null) 
         {
             var name = Path.GetFileName(dir);
             if (name == "scoop") continue;
-            using var manifest = ReadJson(Path.Combine(dir, "current", "manifest.json"));
+            using var manifest = ReadInstalled(Current(dir), "manifest.json");
             if (manifest is null) continue; // an install that did not finish
-            using var install = ReadJson(Path.Combine(dir, "current", "install.json"));
+            using var install = ReadInstalled(Current(dir), "install.json");
             string version = Text(manifest.RootElement, "version"), bucket = install is null ? "" : Text(install.RootElement, "bucket");
             bool held = install is not null && install.RootElement.TryGetProperty("hold", out var h) && h.ValueKind == JsonValueKind.True;
             using var newest = bucket.Length > 0 ? ReadJson(Path.Combine(BucketFolder(bucket), name + ".json")) : null;
@@ -413,7 +432,7 @@ public sealed partial class ScoopProvider(HttpClient http, string? root = null) 
     {
         var id = Checked(package.Id);
         var name = NameOf(id);
-        using var m = (id.Contains('/') ? ReadJson(Path.Combine(BucketFolder(id[..id.IndexOf('/')]), name + ".json")) : null) ?? ReadJson(Path.Combine(_root, "apps", name, "current", "manifest.json"))
+        using var m = (id.Contains('/') ? ReadJson(Path.Combine(BucketFolder(id[..id.IndexOf('/')]), name + ".json")) : null) ?? ReadInstalled(Current(Path.Combine(_root, "apps", name)), "manifest.json")
             ?? throw new PackageException($"{package.Name} is no longer in its Scoop bucket.");
         var r = m.RootElement;
         var license = r.TryGetProperty("license", out var l) && l.ValueKind == JsonValueKind.Object ? Text(l, "identifier") : Text(r, "license");

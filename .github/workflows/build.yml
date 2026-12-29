@@ -37,7 +37,7 @@ jobs:
           # Scoop has no plain way to install an old version, so this makes the installed one look old.
           - id: scoop
             package: jq
-            old: 'scoop install main/jq; $f = "$HOME\scoop\apps\jq\current\manifest.json"; (Get-Content $f -Raw) -replace ''"version": "[^"]+"'', ''"version": "1.0"'' | Set-Content $f'
+            old: 'scoop install main/jq; $f = "$HOME\scoop\apps\jq\current\scoop-manifest.json"; (Get-Content $f -Raw) -replace ''"version": "[^"]+"'', ''"version": "1.0"'' | Set-Content $f'
             setup: 'iex "& {$(irm get.scoop.sh)} -RunAsAdmin"; "$HOME\scoop\shims" >> $env:GITHUB_PATH'
     steps:
       - uses: actions/checkout@v4

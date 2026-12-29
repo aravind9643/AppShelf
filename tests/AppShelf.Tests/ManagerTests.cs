@@ -76,12 +76,21 @@ public sealed class ManagerParsingTests
             Write(@"apps\jq\current\install.json", """{"bucket":"main"}""");
             Write(@"apps\held\current\manifest.json", """{"version":"1"}""");
             Write(@"apps\held\current\install.json", """{"bucket":"main","hold":true}""");
+            Write(@"apps\new\current\scoop-manifest.json", """{"version":"3"}""");
+            Write(@"apps\new\current\manifest.json", """{"note":"belongs to the app itself"}""");
+            Write(@"apps\new\current\scoop-install.json", """{"bucket":"main"}""");
+            Write(@"apps\nolink\4.0\scoop-manifest.json", """{"version":"4.0"}""");
             Write(@"buckets\main\bucket\jq.json", """{"version":"1.8"}""");
             Write(@"buckets\main\bucket\held.json", """{"version":"2"}""");
             var scoop = new ScoopProvider(new(), dir).Installed();
             var jq = Assert.Single(scoop, p => p.HasUpdate);
             Assert.Equal(("main/jq", "1.7", "1.8"), (jq.Id, jq.InstalledVersion, jq.AvailableVersion));
-            Assert.Equal(2, scoop.Count);
+            Assert.Equal(["held 1", "jq 1.7", "new 3", "nolink 4.0"], scoop.Select(p => $"{p.Name} {p.InstalledVersion}").Order());
+
+            Assert.Equal(Path.Combine(dir, "scoop"), ScoopProvider.FindRoot(dir, null));
+            Write(@".config\scoop\config.json", """{"root_path":"E:\\Scoop"}""");
+            Assert.Equal(@"E:\Scoop", ScoopProvider.FindRoot(dir, null));
+            Assert.Equal(@"F:\S", ScoopProvider.FindRoot(dir, @"F:\S"));
 
             Write(@"bun\package.json", """{"dependencies":{"@a/b":"^1.0.0"}}""");
             Write(@"bun\node_modules\@a\b\package.json", """{"version":"1.2.0"}""");
