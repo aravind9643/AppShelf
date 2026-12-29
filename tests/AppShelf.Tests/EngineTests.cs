@@ -210,6 +210,14 @@ public sealed class LiveTests
     public async Task Lists_installed_apps() => Assert.NotEmpty(await _winget.ListInstalledAsync());
 
     [Fact]
+    public async Task Store_apps_can_be_found_and_opened()
+    {
+        var store = new WinGetProvider(() => true, () => false);
+        var hit = (await store.SearchAsync("WhatsApp")).First(p => p is { Source: "msstore", Name: "WhatsApp" });
+        Assert.NotEmpty((await store.GetDetailsAsync(hit)).Description);
+    }
+
+    [Fact]
     public async Task Lists_the_whole_catalogue()
     {
         var time = System.Diagnostics.Stopwatch.StartNew();

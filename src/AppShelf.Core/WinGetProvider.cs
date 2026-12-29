@@ -157,7 +157,9 @@ public sealed class WinGetProvider(Func<bool> includeStore, Func<bool> interacti
     {
         var sources = package.Source.Length > 0 ? [package.Source] : Sources;
         var catalog = await ConnectAsync(installed ? CompositeSearchBehavior.LocalCatalogs : CompositeSearchBehavior.RemotePackagesFromRemoteCatalogs, sources, ct);
-        var found = await FindAsync(catalog, Query(PackageMatchField.Id, PackageFieldMatchOption.EqualsCaseInsensitive, package.Id), ct);
+        // The Store finds nothing unless the match is exact.
+        var match = package.Source == "msstore" ? PackageFieldMatchOption.Equals : PackageFieldMatchOption.EqualsCaseInsensitive;
+        var found = await FindAsync(catalog, Query(PackageMatchField.Id, match, package.Id), ct);
         return found.FirstOrDefault(p => p.Id.Equals(package.Id, StringComparison.OrdinalIgnoreCase))
             ?? throw new PackageException(installed ? $"{package.Name} is no longer installed." : $"{package.Name} is no longer in the catalogue.");
     }
