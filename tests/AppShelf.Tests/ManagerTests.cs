@@ -104,6 +104,28 @@ public sealed class ManagerParsingTests
         finally { Directory.Delete(dir, true); }
     }
 
+    [Fact]
+    public void A_running_app_is_noticed_before_its_files_are_touched()
+    {
+        var dir = Directory.CreateTempSubdirectory("appshelf").FullName;
+        try
+        {
+            var app = Directory.CreateDirectory(Path.Combine(dir, "some.app_Source", "bin")).FullName;
+            var exe = Path.Combine(app, "sample.exe");
+            File.Copy(Path.Combine(Environment.SystemDirectory, "PING.EXE"), exe);
+            Assert.Null(InUse.Problem("some.app", [dir]));
+            using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "-n 30 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false })!;
+            try
+            {
+                Assert.StartsWith("sample.exe is running", InUse.Problem("some.app", [dir]));
+                Assert.Null(InUse.Problem("some", [dir])); // another app whose id only begins the same
+            }
+            finally { p.Kill(); p.WaitForExit(); }
+            Assert.Null(InUse.Problem("some.app", [dir]));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     [Theory, InlineData("""{"UseNpm":false,"UsePip":true}""", "npm"), InlineData("""{"UsePip":false}""", "pip")]
     public void Sources_turned_off_in_version_1_0_stay_off(string old, string off) => Assert.Equal([off], JsonSerializer.Deserialize<AppSettings>(old)!.Disabled);
 }

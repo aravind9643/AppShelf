@@ -7,7 +7,8 @@
         <c:AppIcon Item="{x:Bind Item, Mode=OneWay}" Width="36" Height="36" />
         <StackPanel Grid.Column="1" VerticalAlignment="Center">
             <TextBlock Text="{x:Bind Item.Name, Mode=OneWay}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-            <TextBlock Text="{x:Bind Item.Subtitle, Mode=OneWay}" Visibility="{x:Bind app:Ui.VisibleIfText(Item.Subtitle), Mode=OneWay}" Style="{StaticResource Quiet}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{x:Bind Item.QuietSubtitle, Mode=OneWay}" Visibility="{x:Bind app:Ui.VisibleIfText(Item.QuietSubtitle), Mode=OneWay}" Style="{StaticResource Quiet}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{x:Bind Item.Problem, Mode=OneWay}" Visibility="{x:Bind app:Ui.VisibleIfText(Item.Problem), Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" MaxLines="3" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
         <StackPanel Grid.Column="2" VerticalAlignment="Center">
             <TextBlock Text="{x:Bind Item.VersionText, Mode=OneWay}" Visibility="{x:Bind app:Ui.VisibleIfText(Item.VersionText), Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" HorizontalAlignment="Right" MaxWidth="230" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />

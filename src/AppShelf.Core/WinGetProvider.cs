@@ -166,6 +166,7 @@ public sealed class WinGetProvider(Func<bool> includeStore, Func<bool> interacti
     public Task<string> RunAsync(OperationKind kind, AppPackage package, IProgress<OperationProgress> progress, CancellationToken ct = default) => Call(async () =>
     {
         progress.Report(new("Preparing"));
+        if (kind != OperationKind.Install && InUse.Problem(package.Id) is { } running) throw new PackageException(running);
         var target = await GetAsync(package, kind != OperationKind.Install, ct);
         if (kind == OperationKind.Uninstall)
         {
@@ -207,6 +208,7 @@ public sealed class WinGetProvider(Func<bool> includeStore, Func<bool> interacti
             (_, 1602, _) or (0x800704C7, _, _) => "It was cancelled in the installer or the Windows permission prompt.",
             (_, 1618, _) => "Another installation is already running. Wait for it to finish, then retry.",
             (_, 3010, _) => "Restart Windows to finish.",
+            (0x8A150052, _, _) => "WinGet could not replace the app's files. Close the app and anything that uses it, then retry.",
             (0x8A150011, _, _) => "The download did not match its published hash, so WinGet refused to run it.",
             (_, _, "BlockedByPolicy") => "Your organisation's policy blocks it.",
             (_, _, "NoApplicableInstallers") => "There is no installer for this PC.",

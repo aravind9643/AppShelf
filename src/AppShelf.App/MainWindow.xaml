@@ -4,7 +4,8 @@
     xmlns:app="using:AppShelf"
     Title="AppShelf">
     <Window.SystemBackdrop><MicaBackdrop /></Window.SystemBackdrop>
-    <Grid x:Name="RootGrid">
+    <!-- Hidden: otherwise the shortcuts show as a tooltip over whatever page is open. -->
+    <Grid x:Name="RootGrid" KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="FocusSearch" />

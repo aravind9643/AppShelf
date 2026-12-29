@@ -16,6 +16,7 @@
                     </StackPanel>
                 </StackPanel>
             </Grid>
+            <InfoBar IsOpen="{x:Bind app:Ui.HasText(Item.Problem), Mode=OneWay}" IsClosable="False" Severity="Error" Message="{x:Bind Item.Problem, Mode=OneWay}" />
             <Border Style="{StaticResource Card}">
                 <Grid ColumnSpacing="24">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="2*" /></Grid.ColumnDefinitions>

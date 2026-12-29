@@ -9,6 +9,7 @@ public static class Ui
 {
     public static Visibility VisibleIf(bool b) => b ? Visibility.Visible : Visibility.Collapsed;
     public static Visibility VisibleIfNot(bool b) => b ? Visibility.Collapsed : Visibility.Visible;
+    public static bool HasText(string? s) => !string.IsNullOrWhiteSpace(s);
     public static Visibility VisibleIfText(string? s) => string.IsNullOrWhiteSpace(s) ? Visibility.Collapsed : Visibility.Visible;
     public static bool Not(bool b) => !b;
 

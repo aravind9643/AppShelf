@@ -10,11 +10,11 @@ public partial class AppItem : ObservableObject
     readonly Services _s;
     public AppItem(Services s, AppPackage package) { _s = s; Package = package; }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Name), nameof(Subtitle), nameof(Summary), nameof(SourceName), nameof(VersionText), nameof(ActionLabel), nameof(CanAct), nameof(IsInstalled), nameof(HasUpdate), nameof(ActionName), nameof(UninstallName)),
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Name), nameof(Subtitle), nameof(QuietSubtitle), nameof(Summary), nameof(SourceName), nameof(VersionText), nameof(ActionLabel), nameof(CanAct), nameof(IsInstalled), nameof(HasUpdate), nameof(ActionName), nameof(UninstallName)),
      NotifyCanExecuteChangedFor(nameof(ActCommand), nameof(UninstallCommand))]
     public partial AppPackage Package { get; set; }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsWorking), nameof(StatusText), nameof(Percent), nameof(IsIndeterminate)), NotifyCanExecuteChangedFor(nameof(ActCommand), nameof(UninstallCommand))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsWorking), nameof(Problem), nameof(QuietSubtitle), nameof(StatusText), nameof(Percent), nameof(IsIndeterminate)), NotifyCanExecuteChangedFor(nameof(ActCommand), nameof(UninstallCommand))]
     public partial Operation? Operation { get; set; }
 
     public string Name => Package.Name;
@@ -30,6 +30,9 @@ public partial class AppItem : ObservableObject
     public string VersionText => HasUpdate ? $"{Package.InstalledVersion}  →  {Package.AvailableVersion}" : Package.InstalledVersion ?? Package.AvailableVersion ?? "";
 
     public bool IsWorking => Operation?.IsActive == true;
+    /// <summary>Why the last task failed. Goes away when the next one starts.</summary>
+    public string Problem => Operation is { State: OperationState.Failed } o ? $"{o.Kind} failed. {o.Progress.Text}" : "";
+    public string QuietSubtitle => Problem.Length > 0 ? "" : Subtitle;
     public string StatusText => Operation?.Progress.Text ?? "";
     public double Percent => Operation?.Progress.Percent ?? 0;
     public bool IsIndeterminate => Operation is { State: OperationState.Running, Progress.Percent: null };
@@ -62,6 +65,8 @@ public partial class AppItem : ObservableObject
     {
         if (Operation != op) { Operation = op; return; }
         OnPropertyChanged(nameof(IsWorking));
+        OnPropertyChanged(nameof(Problem));
+        OnPropertyChanged(nameof(QuietSubtitle));
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(Percent));
         OnPropertyChanged(nameof(IsIndeterminate));
