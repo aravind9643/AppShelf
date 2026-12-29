@@ -1,0 +1,100 @@
+using AppShelf.Core;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace AppShelf.ViewModels;
+
+/// <summary>One app as shown on screen. Every page shares the same instance, so progress shows everywhere at once.</summary>
+public partial class AppItem : ObservableObject
+{
+    readonly Services _s;
+    public AppItem(Services s, AppPackage package) { _s = s; Package = package; }
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Name), nameof(Subtitle), nameof(Summary), nameof(SourceName), nameof(VersionText), nameof(ActionLabel), nameof(CanAct), nameof(IsInstalled), nameof(HasUpdate), nameof(ActionName), nameof(UninstallName)),
+     NotifyCanExecuteChangedFor(nameof(ActCommand), nameof(UninstallCommand))]
+    public partial AppPackage Package { get; set; }
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsWorking), nameof(StatusText), nameof(Percent), nameof(IsIndeterminate)), NotifyCanExecuteChangedFor(nameof(ActCommand), nameof(UninstallCommand))]
+    public partial Operation? Operation { get; set; }
+
+    public string Name => Package.Name;
+    public string Summary => Package.Summary;
+    /// <summary>Ids of apps from no catalogue are registry keys, which mean nothing to people.</summary>
+    public string Subtitle => Package.Summary.Length > 0 ? Package.Summary : Package.Source.Length == 0 || Package.Id == Package.Name ? "" : Package.Id;
+    public string SourceName => Package.Source switch { "winget" => "WinGet", "msstore" => "Microsoft Store", "" => "Other", var s => s };
+    public bool IsInstalled => Package.InstalledVersion is not null;
+    public bool HasUpdate => Package.HasUpdate;
+    public bool IsIgnored => _s.Settings.Ignored.Contains(Package.Key);
+    public string VersionText => HasUpdate ? $"{Package.InstalledVersion}  →  {Package.AvailableVersion}" : Package.InstalledVersion ?? Package.AvailableVersion ?? "";
+
+    public bool IsWorking => Operation?.IsActive == true;
+    public string StatusText => Operation?.Progress.Text ?? "";
+    public double Percent => Operation?.Progress.Percent ?? 0;
+    public bool IsIndeterminate => Operation is { State: OperationState.Running, Progress.Percent: null };
+
+    public string ActionLabel => HasUpdate ? "Update" : IsInstalled ? "Installed" : "Install";
+    public string ActionName => $"{ActionLabel} {Name}";
+    public string UninstallName => $"Uninstall {Name}";
+    public bool CanAct => !IsWorking && (HasUpdate || !IsInstalled);
+    /// <summary>App Installer contains WinGet, so AppShelf would stop working without it.</summary>
+    public bool CanUninstall => !IsWorking && IsInstalled && !Package.Id.Equals("Microsoft.AppInstaller", StringComparison.OrdinalIgnoreCase);
+
+    [RelayCommand(CanExecute = nameof(CanAct))]
+    void Act() => _s.Queue.Add(HasUpdate ? OperationKind.Update : OperationKind.Install, Package);
+
+    [RelayCommand(CanExecute = nameof(CanUninstall))]
+    async Task Uninstall()
+    {
+        if (await Ui.ConfirmAsync($"Uninstall {Name}?", "The app is removed from this PC. Some apps also delete their settings and data.", "Uninstall"))
+            _s.Queue.Add(OperationKind.Uninstall, Package);
+    }
+
+    [RelayCommand] void Cancel() { if (Operation is { } o) _s.Queue.Cancel(o); }
+    [RelayCommand] void Open() => App.Window.ShowDetails(this);
+
+    public Artwork? Artwork => _s.Settings.WebArtwork ? _s.Artwork.Find(Package.Provider, Package.Id) : null;
+    public void ArtworkChanged() => OnPropertyChanged(nameof(Artwork));
+
+    /// <summary>Progress lives inside the operation, so every step has to be announced from here.</summary>
+    public void OperationChanged(Operation op)
+    {
+        if (Operation != op) { Operation = op; return; }
+        OnPropertyChanged(nameof(IsWorking));
+        OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(Percent));
+        OnPropertyChanged(nameof(IsIndeterminate));
+        ActCommand.NotifyCanExecuteChanged();
+        UninstallCommand.NotifyCanExecuteChanged();
+    }
+}
+
+/// <summary>One line on the Activity page.</summary>
+public partial class ActivityItem(Services s, Operation op, AppItem app) : ObservableObject
+{
+    public Operation Operation => op;
+    public AppItem App => app;
+    public string Title => (op.Kind, op.State) switch
+    {
+        (OperationKind.Install, OperationState.Succeeded) => $"Installed {app.Name}",
+        (OperationKind.Update, OperationState.Succeeded) => $"Updated {app.Name}",
+        (OperationKind.Uninstall, OperationState.Succeeded) => $"Uninstalled {app.Name}",
+        _ => $"{op.Kind} {app.Name}"
+    };
+    public string Text => op.State switch
+    {
+        OperationState.Failed => $"Failed. {op.Progress.Text}",
+        OperationState.Succeeded => op.Progress.Text.StartsWith("Restart", StringComparison.Ordinal) ? op.Progress.Text : $"{op.Time:t}",
+        _ => op.Progress.Text
+    };
+    public string Glyph => op.State switch { OperationState.Succeeded => "\uE73E", OperationState.Failed => "\uE783", OperationState.Cancelled => "\uE711", OperationState.Running => "\uE896", _ => "\uE823" };
+    public bool IsRunning => op.State == OperationState.Running;
+    public bool IsActive => op.IsActive;
+    public bool IsIndeterminate => op.Progress.Percent is null;
+    public double Percent => op.Progress.Percent ?? 0;
+    public bool CanRetry => op.State is OperationState.Failed or OperationState.Cancelled;
+    public string CancelName => $"Cancel {app.Name}";
+    public string RetryName => $"Retry {app.Name}";
+    public void Refresh() => OnPropertyChanged(string.Empty);
+    [RelayCommand] void Cancel() => s.Queue.Cancel(op);
+    [RelayCommand] void Retry() => s.Queue.Add(op.Kind, app.Package);
+}

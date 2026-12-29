@@ -1,0 +1,78 @@
+# AppShelf
+
+An app store for Windows. Find, install and update apps from one place, on top of [WinGet](https://github.com/microsoft/winget-cli), npm and pip. Built with WinUI 3 (Windows App SDK 2.7) and .NET 10.
+
+![The Discover page](docs/discover.png)
+
+| Page | What it does |
+| --- | --- |
+| Discover | Hand-picked apps in five collections, and what needs updating |
+| Search | One search across every source, desktop apps first |
+| Details | Description, screenshots, version, licence and release notes |
+| Updates | Update one app or all of them. Ignore the ones you want to leave alone |
+| Installed | Everything on this PC, with a filter and uninstall |
+| Activity | Live progress, cancel and retry |
+
+![App details](docs/details.png)
+
+Keyboard: Ctrl+F searches, F5 checks for updates, Alt+Left goes back.
+
+## Install it
+
+Download the `.msi` from the [latest release](https://github.com/aravind9643/AppShelf/releases/latest) and open it. It needs 64-bit Windows 10 (version 2004) or Windows 11, installs for your account only and needs no administrator rights. Some apps you install with it will ask for them.
+
+- **Windows may warn you:** the installer is not code-signed. Choose More info > Run anyway only if you downloaded it from this page.
+- **WinGet:** comes with Windows 11 and current Windows 10. If it is missing, install App Installer from the Microsoft Store.
+- **Update:** AppShelf tells you when there is a new version, and installs it when you choose Update.
+- **Uninstall:** Settings > Apps in Windows. Settings stay in `%LOCALAPPDATA%\AppShelf`; delete that folder to remove them too.
+
+## Where apps come from
+
+| Source | Search | Install, update, uninstall | Notes |
+| --- | --- | --- | --- |
+| WinGet | Yes | Yes | Always on |
+| Microsoft Store | Yes | Yes | Off until you turn it on in Settings. Microsoft receives your region |
+| npm | Yes | Yes | Global packages. Shown if npm is installed |
+| pip | Exact name only | Yes | PyPI has no search service. Shown if pip is installed |
+
+AppShelf hosts nothing itself. Each package manager downloads from the publisher and does its own checks.
+
+## Privacy
+
+No telemetry. AppShelf goes online to:
+
+- search and read package details, through the sources you have turned on
+- check this GitHub project for a new version once a day. You can turn this off
+- load icons and screenshots, using the list the [UniGetUI](https://github.com/Devolutions/UniGetUI) project maintains (MIT licence). The pictures come from the sites that host them, which can see your IP address. You can turn this off
+
+## Build it
+
+Needs the .NET 10 SDK. Visual Studio is optional. This runs the tests, then builds the app and the installer:
+
+```powershell
+.\build.ps1
+```
+
+`dotnet test tests/AppShelf.Tests --filter Category=Live` runs the tests that use the real WinGet. They change nothing on your PC unless you set `APPSHELF_ALLOW_INSTALL=1`, which installs and removes `jq`.
+
+For a new release, raise `Version` in `Directory.Build.props`, add `docs/releases/v<version>.md`, and push a tag with the same name. GitHub Actions tests it, installs and opens the `.msi`, and publishes it.
+
+## How it is put together
+
+- `src/AppShelf.Core`: package managers, the install queue, icons, settings and self-update. No UI.
+  - `IPackageProvider` is the contract for a package manager. To add one, implement it and list it in `Services` in `App.xaml.cs`.
+  - `WinGetProvider` uses WinGet's COM API, not its console output, so it works in every language and reports real progress.
+- `src/AppShelf.App`: WinUI pages and view models (MVVM Toolkit). `LibraryViewModel` holds one shared item per app, so progress shows on every page at once.
+- `installer`: the per-user Windows Installer package, built with WiX 5.
+- `tests/AppShelf.Tests`: engine tests.
+
+## Known limits
+
+- Installs run one at a time, because Windows Installer does not allow two at once.
+- Apps that WinGet cannot match to its catalogue show as "Other". They can be uninstalled, but not updated.
+- Scoop, Chocolatey and app list backup are not supported.
+- An AppShelf update is installed only if its size and SHA-256 match what GitHub published. This guards against damaged downloads, not against someone taking over the GitHub account.
+
+## Licence
+
+[MIT](LICENSE)

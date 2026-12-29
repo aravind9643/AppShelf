@@ -1,0 +1,74 @@
+<Page x:Class="AppShelf.Pages.SettingsPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:app="using:AppShelf" xmlns:c="using:AppShelf.Controls" xmlns:vm="using:AppShelf.ViewModels">
+    <ScrollViewer>
+        <!-- The Grid matters: directly inside a ScrollViewer, MaxWidth pushes the content off-centre in wide windows. -->
+        <Grid>
+        <StackPanel Padding="36,20,36,36" Spacing="4" MaxWidth="1160">
+            <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock Text="Sources" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,16,0,4" AutomationProperties.HeadingLevel="Level2" />
+            <Border Style="{StaticResource Card}">
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center"><TextBlock Text="Microsoft Store apps" /><TextBlock Text="Adds Store apps through WinGet. Microsoft receives your region, and its Store terms apply." Style="{StaticResource Quiet}" /></StackPanel>
+                    <ToggleSwitch Grid.Column="1" IsOn="{x:Bind IncludeStore, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="Microsoft Store apps" />
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center"><TextBlock Text="npm" /><TextBlock Text="Command-line tools you installed globally with npm." Style="{StaticResource Quiet}" /></StackPanel>
+                    <ToggleSwitch Grid.Column="1" IsOn="{x:Bind UseNpm, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="npm" />
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center"><TextBlock Text="pip" /><TextBlock Text="Python packages in your main Python installation." Style="{StaticResource Quiet}" /></StackPanel>
+                    <ToggleSwitch Grid.Column="1" IsOn="{x:Bind UsePip, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="pip" />
+                </Grid>
+            </Border>
+            <TextBlock Text="Installing" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,16,0,4" AutomationProperties.HeadingLevel="Level2" />
+            <Border Style="{StaticResource Card}">
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center"><TextBlock Text="Show each installer's own window" /><TextBlock Text="Lets you choose folders and options. When off, apps install quietly with their usual settings." Style="{StaticResource Quiet}" /></StackPanel>
+                    <ToggleSwitch Grid.Column="1" IsOn="{x:Bind Interactive, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="Show each installer's own window" />
+                </Grid>
+            </Border>
+            <TextBlock Text="Appearance" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,16,0,4" AutomationProperties.HeadingLevel="Level2" />
+            <Border Style="{StaticResource Card}">
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center"><TextBlock Text="Theme" /></StackPanel>
+                    <ComboBox Grid.Column="1" x:Name="ThemeBox" MinWidth="140" SelectionChanged="ThemeChanged" AutomationProperties.Name="Theme" />
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center"><TextBlock Text="Icons and screenshots from the web" /><TextBlock Text="Uses the UniGetUI project's public picture list. Pictures load from the sites that host them." Style="{StaticResource Quiet}" /></StackPanel>
+                    <ToggleSwitch Grid.Column="1" IsOn="{x:Bind WebArtwork, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="Icons and screenshots from the web" />
+                </Grid>
+            </Border>
+            <TextBlock Text="AppShelf updates" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,16,0,4" AutomationProperties.HeadingLevel="Level2" />
+            <Border Style="{StaticResource Card}">
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center"><TextBlock Text="{x:Bind Updates.VersionText}" /><TextBlock Text="{x:Bind Updates.Status, Mode=OneWay}" Style="{StaticResource Quiet}" /></StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                        <HyperlinkButton Content="Release notes" Click="OpenNotes" />
+                        <Button Content="Check now" Command="{x:Bind Updates.CheckCommand}" Visibility="{x:Bind Updates.CanCheck, Mode=OneWay}" />
+                        <Button Content="{x:Bind Updates.InstallLabel}" Command="{x:Bind Updates.InstallCommand}" Visibility="{x:Bind Updates.HasUpdate, Mode=OneWay}" Style="{StaticResource AccentButtonStyle}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource Card}">
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center"><TextBlock Text="Check for new versions automatically" /><TextBlock Text="Once a day, when AppShelf opens." Style="{StaticResource Quiet}" /></StackPanel>
+                    <ToggleSwitch Grid.Column="1" IsOn="{x:Bind Updates.Automatic, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="Check for new versions automatically" />
+                </Grid>
+            </Border>
+        </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</Page>

@@ -1,0 +1,39 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!-- Installs for the current user only, so no administrator prompt. Never change UpgradeCode: it is how updates find the old version. -->
+  <Package Name="AppShelf" Manufacturer="AppShelf" Version="$(Version)" UpgradeCode="E61461EE-9E95-409D-BA51-AF52DEFFF9D0" Scope="perUser" Language="1033">
+    <SummaryInformation Description="Find, install and update Windows apps" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of AppShelf is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="AppIcon" SourceFile="..\src\AppShelf.App\Assets\AppShelf.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" After="CostFinalize" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Name="Programs"><Directory Id="INSTALLFOLDER" Name="AppShelf" /></Directory>
+    </StandardDirectory>
+
+    <ComponentGroup Id="App" Directory="INSTALLFOLDER">
+      <Component Id="MainExe">
+        <File Id="AppShelfExe" Source="!(bindpath.App)\AppShelf.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="StartMenuShortcut">
+        <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="AppShelf" Description="Find, install and update apps" Target="[INSTALLFOLDER]AppShelf.exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+        <RegistryValue Root="HKCU" Key="Software\AppShelf" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Files Include="!(bindpath.App)\**">
+        <Exclude Files="!(bindpath.App)\AppShelf.exe" />
+        <Exclude Files="!(bindpath.App)\**\*.pdb" />
+      </Files>
+    </ComponentGroup>
+
+    <Feature Id="Main"><ComponentGroupRef Id="App" /></Feature>
+
+    <!-- Open the app once a normal install finishes, so it is clear that it worked. Silent installs stay silent. -->
+    <CustomAction Id="Launch" FileRef="AppShelfExe" ExeCommand="" Return="asyncNoWait" Impersonate="yes" />
+    <InstallExecuteSequence>
+      <Custom Action="Launch" After="InstallFinalize" Condition="NOT REMOVE AND UILevel &gt; 2" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

@@ -1,0 +1,14 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputName>AppShelf-$(Version)-x64</OutputName>
+    <OutputPath>..\artifacts\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <DefineConstants>Version=$(Version)</DefineConstants>
+    <DebugType>none</DebugType>
+    <!-- ICE38, ICE64 and ICE91 assume installs for all users; this one goes into the user's own profile on purpose.
+         ICE03 rejects language codes in Microsoft's own library files. ICE61 objects to reinstalling the same version. -->
+    <SuppressIces>ICE03;ICE38;ICE61;ICE64;ICE91</SuppressIces>
+  </PropertyGroup>
+  <ItemGroup><BindPath Include="..\artifacts\AppShelf" BindName="App" /></ItemGroup>
+</Project>

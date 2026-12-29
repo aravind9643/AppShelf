@@ -1,0 +1,65 @@
+name: Build
+on:
+  push: { branches: [main], tags: ['v*'] }
+  pull_request:
+permissions: { contents: read }
+
+jobs:
+  live:
+    name: Real winget install and uninstall
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { global-json-file: global.json }
+      - run: dotnet test tests/AppShelf.Tests --filter Category=Live --logger "console;verbosity=normal"
+        env: { APPSHELF_ALLOW_INSTALL: 1 }
+
+  installer:
+    name: Test, build and try the installer
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { global-json-file: global.json }
+      - name: The tag must match the version
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $v = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
+          if ("v$v" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match version $v" }
+      - run: ./build.ps1
+        shell: pwsh
+      - name: Install, open and uninstall
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem artifacts\*.msi).FullName
+          $p = Start-Process msiexec "/i `"$msi`" /qn /l*v install.log" -Wait -PassThru
+          if ($p.ExitCode) { Get-Content install.log -Tail 60; throw "Install failed: $($p.ExitCode)" }
+          $exe = "$env:LOCALAPPDATA\Programs\AppShelf\AppShelf.exe"
+          $app = Start-Process $exe -PassThru
+          Start-Sleep 12
+          $app.Refresh()
+          if ($app.HasExited) { throw "The app closed on its own: $($app.ExitCode)" }
+          if ($app.MainWindowTitle -ne 'AppShelf') { throw 'No window appeared' }
+          Stop-Process -Id $app.Id
+          $app.WaitForExit()
+          $p = Start-Process msiexec "/x `"$msi`" /qn" -Wait -PassThru
+          if ($p.ExitCode -or (Test-Path $exe)) { throw "Uninstall failed: $($p.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        with: { name: installer, path: artifacts/*.msi, if-no-files-found: error }
+
+  release:
+    name: Publish the release
+    if: github.ref_type == 'tag'
+    needs: [live, installer]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: installer, path: out }
+      - run: gh release create "$GITHUB_REF_NAME" out/*.msi --verify-tag --title "AppShelf ${GITHUB_REF_NAME#v}" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
+        env: { GH_TOKEN: '${{ github.token }}' }
