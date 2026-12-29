@@ -71,6 +71,23 @@ public partial class LibraryViewModel : ObservableObject
         return copy;
     }
 
+    Task<IReadOnlyList<AppItem>>? _catalogue;
+
+    /// <summary>Every WinGet app by name, letters before digits and symbols. Loaded once, when first needed.</summary>
+    public Task<IReadOnlyList<AppItem>> CatalogueAsync()
+    {
+        if (_catalogue is null or { IsFaulted: true } or { IsCanceled: true }) _catalogue = Load();
+        return _catalogue;
+
+        async Task<IReadOnlyList<AppItem>> Load()
+        {
+            var winget = _s.Providers.OfType<WinGetProvider>().First();
+            var sorted = await Task.Run(async () => (await winget.CatalogueAsync()).DistinctBy(p => p.Key)
+                .OrderBy(p => p.Name.Length == 0 || !char.IsLetter(p.Name[0])).ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList());
+            return sorted.Select(Get).ToList();
+        }
+    }
+
     [RelayCommand(CanExecute = nameof(Idle))]
     async Task Refresh()
     {

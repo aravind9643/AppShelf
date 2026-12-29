@@ -6,10 +6,11 @@ An app store for Windows. Find, install and update apps from one place, on top o
 
 | Page | What it does |
 | --- | --- |
-| Discover | Hand-picked apps in five collections, and what needs updating |
+| Discover | More than 180 hand-picked apps in eight groups, and what needs updating |
+| All apps | The whole WinGet catalogue, about 18,000 apps, by letter or name |
 | Search | One search across every source, desktop apps first |
 | Details | Description, screenshots, version, licence and release notes |
-| Updates | Update one app or all of them. Ignore the ones you want to leave alone |
+| Updates | Update one app or all of them. Ignore the ones you want to leave alone. If an app is running, AppShelf offers to close it first |
 | Installed | Everything on this PC, with a filter and uninstall |
 | Activity | Live progress, cancel and retry |
 

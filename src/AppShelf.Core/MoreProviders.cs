@@ -493,6 +493,7 @@ public sealed partial class VcpkgProvider(HttpClient http) : CliProvider(http, "
         return doc.RootElement.EnumerateObject().Select(p =>
         {
             string id = $"{Text(p.Value, "package_name")}:{Text(p.Value, "triplet")}", version = Text(p.Value, "version");
+            if (p.Value.TryGetProperty("port_version", out var port) && port.TryGetInt32(out int n) && n > 0) version += $"#{n}"; // as vcpkg writes it
             bool update = latest.TryGetValue(id, out var v);
             var about = p.Value.TryGetProperty("desc", out var d) && d.ValueKind == JsonValueKind.Array ? string.Join(" ", d.EnumerateArray().Select(x => x.GetString())) : "";
             return new AppPackage("vcpkg", "vcpkg", id, id.Split(':')[0], about, version, update ? v : version, update);

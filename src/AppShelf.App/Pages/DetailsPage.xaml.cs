@@ -50,6 +50,18 @@ public sealed partial class DetailsPage : Page
         ShotsScroller.Visibility = Ui.VisibleIf(Shots.Children.Count > 0);
     }
 
+    public Visibility CanRemove(bool installed, bool working) => Ui.VisibleIf(installed && !working);
+
+    /// <summary>In a narrow window the facts move below the description.</summary>
+    void Reflow(object sender, SizeChangedEventArgs e)
+    {
+        bool narrow = e.NewSize.Width < 860;
+        SideColumn.Width = new(narrow ? 0 : 300);
+        Body.ColumnSpacing = narrow ? 0 : 40;
+        Grid.SetColumn(Side, narrow ? 0 : 1);
+        Grid.SetRow(Side, narrow ? 1 : 0);
+    }
+
     void OpenWebsite(object sender, RoutedEventArgs e) => Ui.OpenLink(Details?.Homepage ?? "");
     void OpenNotes(object sender, RoutedEventArgs e) => Ui.OpenLink(Details?.ReleaseNotesUrl ?? "");
 }

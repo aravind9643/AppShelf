@@ -16,6 +16,8 @@ public sealed partial class AppIcon : UserControl
     public static readonly DependencyProperty ItemProperty = DependencyProperty.Register(nameof(Item), typeof(AppItem), typeof(AppIcon),
         new(null, (d, e) => ((AppIcon)d).Changed((AppItem?)e.OldValue)));
     public AppItem? Item { get => (AppItem?)GetValue(ItemProperty); set => SetValue(ItemProperty, value); }
+    /// <summary>On a shelf, a wide picture sits at the bottom of its square instead of floating in the middle.</summary>
+    public bool Standing { set => Picture.VerticalAlignment = value ? VerticalAlignment.Bottom : VerticalAlignment.Stretch; }
     string? _shown;
 
     public AppIcon()

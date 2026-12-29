@@ -2,18 +2,22 @@
     <Grid Style="{StaticResource PageGrid}">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
         <StackPanel>
-            <TextBlock Text="Activity" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock Text="Activity" Style="{StaticResource PageTitle}" />
             <TextBlock Text="Installs, updates and uninstalls since you opened AppShelf. They run one at a time." Style="{StaticResource Quiet}" />
         </StackPanel>
-        <ListView Grid.Row="1" SelectionMode="None" ItemsSource="{x:Bind Library.Activity}" ItemContainerStyle="{StaticResource Row}">
+        <ListView Grid.Row="1" SelectionMode="None" IsItemClickEnabled="True" ItemClick="Open" Margin="-12,0" Padding="0,0,0,24" ItemsSource="{x:Bind Library.Activity}" ItemContainerStyle="{StaticResource Row}">
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="vm:ActivityItem">
-                    <Grid ColumnSpacing="14" Padding="0,12">
+                    <Grid ColumnSpacing="16" Padding="0,12">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <FontIcon Glyph="{x:Bind Glyph, Mode=OneWay}" FontSize="18" Width="36" />
+                        <c:AppIcon Item="{x:Bind App}" Width="40" Height="40" VerticalAlignment="Top" />
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                             <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{x:Bind Text, Mode=OneWay}" Style="{StaticResource Quiet}" IsTextSelectionEnabled="True" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <FontIcon Glyph="{x:Bind Glyph, Mode=OneWay}" Foreground="{x:Bind GlyphBrush, Mode=OneWay}" FontSize="12" VerticalAlignment="Top" Margin="0,2,0,0" />
+                                <TextBlock Grid.Column="1" Text="{x:Bind Text, Mode=OneWay}" Style="{StaticResource Quiet}" />
+                            </Grid>
                             <ProgressBar Margin="0,6,0,0" Visibility="{x:Bind IsRunning, Mode=OneWay}" IsIndeterminate="{x:Bind IsIndeterminate, Mode=OneWay}" Value="{x:Bind Percent, Mode=OneWay}" AutomationProperties.Name="Progress" />
                         </StackPanel>
                         <Button Grid.Column="2" Content="Cancel" Command="{x:Bind CancelCommand}" Visibility="{x:Bind IsActive, Mode=OneWay}" AutomationProperties.Name="{x:Bind CancelName}" />
@@ -22,6 +26,10 @@
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
-        <TextBlock Grid.Row="1" Text="Nothing yet. Installs and updates you start will show here." Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{x:Bind IfNone(Library.Activity.Count), Mode=OneWay}" />
+        <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Visibility="{x:Bind IfNone(Library.Activity.Count), Mode=OneWay}">
+            <FontIcon Glyph="&#xE81C;" FontSize="36" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock Text="Nothing here yet" Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" />
+            <TextBlock Text="Installs and updates you start will show here." Style="{StaticResource Quiet}" HorizontalAlignment="Center" />
+        </StackPanel>
     </Grid>
 </Page>

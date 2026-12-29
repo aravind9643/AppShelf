@@ -18,7 +18,7 @@ public enum OperationState { Queued, Running, Succeeded, Failed, Cancelled }
 public sealed record OperationProgress(string Text, double? Percent = null);
 
 /// <summary>A failure whose message is written for the user.</summary>
-public sealed class PackageException(string message, Exception? inner = null) : Exception(message, inner);
+public class PackageException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>A package manager. Add another by implementing this and listing it in the app's Services.</summary>
 public interface IPackageProvider

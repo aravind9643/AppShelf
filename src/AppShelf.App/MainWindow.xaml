@@ -4,7 +4,8 @@
     xmlns:app="using:AppShelf"
     Title="AppShelf">
     <Window.SystemBackdrop><MicaBackdrop /></Window.SystemBackdrop>
-    <Grid x:Name="RootGrid">
+    <!-- Hidden: otherwise the shortcuts show as a tooltip over whatever page is open. -->
+    <Grid x:Name="RootGrid" SizeChanged="FitSearch" KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="FocusSearch" />
@@ -13,16 +14,17 @@
         </Grid.KeyboardAccelerators>
         <TitleBar x:Name="AppTitleBar" Title="AppShelf" IsPaneToggleButtonVisible="True" IsBackButtonVisible="True" IsBackButtonEnabled="False" PaneToggleRequested="TogglePane" BackRequested="GoBack">
             <TitleBar.IconSource><ImageIconSource ImageSource="ms-appx:///Assets/AppShelf.png" /></TitleBar.IconSource>
-            <AutoSuggestBox x:Name="SearchBox" Width="420" PlaceholderText="Search apps" QueryIcon="Find" QuerySubmitted="Search" AutomationProperties.Name="Search apps" ToolTipService.ToolTip="Ctrl+F" />
+            <AutoSuggestBox x:Name="SearchBox" Width="480" PlaceholderText="Search every source" QueryIcon="Find" QuerySubmitted="Search" AutomationProperties.Name="Search apps" ToolTipService.ToolTip="Ctrl+F" />
         </TitleBar>
-        <NavigationView x:Name="Nav" Grid.Row="1" IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="False" OpenPaneLength="220" IsSettingsVisible="True" ItemInvoked="Navigate">
+        <NavigationView x:Name="Nav" Grid.Row="1" IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="False" OpenPaneLength="232" IsSettingsVisible="True" ItemInvoked="Navigate">
             <NavigationView.MenuItems>
                 <NavigationViewItem Content="Discover" Tag="discover"><NavigationViewItem.Icon><FontIcon Glyph="&#xE719;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="All apps" Tag="all"><NavigationViewItem.Icon><FontIcon Glyph="&#xE71D;" /></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Updates" Tag="updates">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE895;" /></NavigationViewItem.Icon>
                     <NavigationViewItem.InfoBadge><InfoBadge Value="{x:Bind Library.UpdateCount, Mode=OneWay}" Visibility="{x:Bind Library.HasUpdates, Mode=OneWay}" /></NavigationViewItem.InfoBadge>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Installed" Tag="installed"><NavigationViewItem.Icon><FontIcon Glyph="&#xE71D;" /></NavigationViewItem.Icon></NavigationViewItem>
+                <NavigationViewItem Content="Installed" Tag="installed"><NavigationViewItem.Icon><FontIcon Glyph="&#xE977;" /></NavigationViewItem.Icon></NavigationViewItem>
                 <NavigationViewItem Content="Activity" Tag="activity">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE81C;" /></NavigationViewItem.Icon>
                     <NavigationViewItem.InfoBadge><InfoBadge Value="{x:Bind Library.ActiveCount, Mode=OneWay}" Visibility="{x:Bind Active(Library.ActiveCount), Mode=OneWay}" /></NavigationViewItem.InfoBadge>
@@ -30,9 +32,9 @@
             </NavigationView.MenuItems>
             <Grid>
                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-                <Grid MaxWidth="1160" Padding="36,0">
+                <Grid MaxWidth="1560" Padding="40,0">
                     <InfoBar IsOpen="{x:Bind Updates.NoticeOpen, Mode=TwoWay}" Message="{x:Bind Updates.AvailableText, Mode=OneWay}" Severity="Informational" Margin="0,16,0,0">
-                        <InfoBar.ActionButton><Button Content="{x:Bind Updates.InstallLabel}" Command="{x:Bind Updates.InstallCommand}" /></InfoBar.ActionButton>
+                        <InfoBar.ActionButton><Button x:Name="UpdateNow" Content="{x:Bind Updates.InstallLabel}" Command="{x:Bind Updates.InstallCommand}" /></InfoBar.ActionButton>
                         <InfoBar.Content><ProgressBar Value="{x:Bind Updates.Progress, Mode=OneWay}" Visibility="{x:Bind Updates.IsDownloading, Mode=OneWay}" Margin="0,0,0,16" AutomationProperties.Name="Download progress" /></InfoBar.Content>
                     </InfoBar>
                 </Grid>

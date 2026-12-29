@@ -10,6 +10,7 @@ public sealed partial class SearchPage : Page
 {
     CancellationTokenSource? _search;
     List<AppItem> _all = [];
+    string _finished = "";
 
     [ObservableProperty] public partial string Title { get; set; } = "";
     [ObservableProperty] public partial string Status { get; set; } = "";
@@ -23,13 +24,20 @@ public sealed partial class SearchPage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         var query = (string)e.Parameter;
+        if (e.NavigationMode == NavigationMode.Back && query == _finished) return; // back from an app: the same results, at the same place
+        _finished = "";
+        _all = [];
+        Shown = [];
+        SourceBox.ItemsSource = null;
+        SourceBox.Visibility = Microsoft.UI.Xaml.Visibility.Collapsed;
+        Problem = "";
         var search = _search = new();
         Title = $"Results for “{query}”";
         Status = "Searching";
         IsSearching = true;
-        try { await App.Services.Library.SearchAsync(query, Show, search.Token); }
+        try { await App.Services.Library.SearchAsync(query, Show, search.Token); _finished = query; }
         catch (OperationCanceledException) { /* the user moved on */ }
-        finally { IsSearching = false; }
+        finally { if (_search == search) IsSearching = false; }
     }
 
     void Show(List<AppItem> apps, string problem, bool done)
@@ -58,6 +66,4 @@ public sealed partial class SearchPage : Page
     /// <summary>Some managers share a catalogue. With all sources shown, list each package once, under the first of them.</summary>
     bool IsRepeat(AppItem a) => (a.Package.Provider switch { "bun" => "npm", "uv" => "pip", "powershell" => "pwsh", _ => null }) is { } first
         && _all.Any(o => o.Package.Provider == first && o.Package.Id.Equals(a.Package.Id, StringComparison.OrdinalIgnoreCase));
-
-    void Open(object sender, ItemClickEventArgs e) => App.Window.ShowDetails((AppItem)e.ClickedItem);
 }

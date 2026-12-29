@@ -60,8 +60,9 @@ public sealed class ManagerParsingTests
     [Fact]
     public void Vcpkg_reads_libraries_and_updates()
     {
-        var list = VcpkgProvider.Parse("""{"zlib:x64-windows":{"package_name":"zlib","triplet":"x64-windows","version":"1.2","port_version":0,"features":[],"desc":["A library"]}}""",
-            "The following packages differ from their port versions:\n    zlib:x64-windows                 1.2 -> 1.3\n");
+        var list = VcpkgProvider.Parse("""{"zlib:x64-windows":{"package_name":"zlib","triplet":"x64-windows","version":"1.2","port_version":1,"features":[],"desc":["A library"]}}""",
+            "The following packages differ from their port versions:\n    zlib:x64-windows                 1.2#1 -> 1.3\n");
+        Assert.Equal("1.2#1", list[0].InstalledVersion);
         Assert.Equal(("zlib:x64-windows", "1.3", true), (list[0].Id, list[0].AvailableVersion, list[0].HasUpdate));
     }
 
@@ -100,6 +101,37 @@ public sealed class ManagerParsingTests
             Write(@"bun\package.json", """{"dependencies":{"@a/b":"^1.0.0"}}""");
             Write(@"bun\node_modules\@a\b\package.json", """{"version":"1.2.0"}""");
             Assert.Equal("1.2.0", Assert.Single(BunProvider.Read(Path.Combine(dir, "bun"))).InstalledVersion);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task A_running_app_is_noticed_and_can_be_closed()
+    {
+        var dir = Directory.CreateTempSubdirectory("appshelf").FullName;
+        try
+        {
+            var app = Directory.CreateDirectory(Path.Combine(dir, "some.app_Source", "bin")).FullName;
+            var exe = Path.Combine(app, "sample.exe");
+            File.Copy(Path.Combine(Environment.SystemDirectory, "PING.EXE"), exe);
+            Assert.Empty(InUse.Find("some.app", [dir]));
+            using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "-n 30 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false })!;
+            try
+            {
+                var running = InUse.Find("some.app", [dir]);
+                Assert.Equal("sample.exe", InUse.Names(running));
+                Assert.Empty(InUse.Find("some", [dir])); // another app whose id only begins the same
+
+                // A reused process number must never close somebody else's program.
+                await InUse.CloseAsync([running[0] with { Started = running[0].Started.AddSeconds(-5) }], TimeSpan.FromSeconds(1));
+                Assert.False(p.HasExited);
+
+                await InUse.CloseAsync(running, TimeSpan.FromSeconds(1));
+                Assert.True(p.WaitForExit(5000));
+                await InUse.CloseAsync(running, TimeSpan.FromSeconds(1)); // already closed is fine
+            }
+            finally { if (!p.HasExited) p.Kill(); p.WaitForExit(); }
+            Assert.Empty(InUse.Find("some.app", [dir]));
         }
         finally { Directory.Delete(dir, true); }
     }
@@ -156,7 +188,8 @@ public sealed class ManagerRoundTrip
         using var http = new HttpClient();
         http.DefaultRequestHeaders.UserAgent.ParseAdd("AppShelf");
         IPackageProvider[] all = [new NpmProvider(http), new BunProvider(http), new PipProvider(http), new UvProvider(http), new CargoProvider(http), new DotNetToolProvider(http), new ChocolateyProvider(http), new WindowsPowerShellProvider(http), new PowerShell7Provider(http), new VcpkgProvider(http), new ScoopProvider(http)];
-        var p = all.First(x => x.Id == manager);
+        IPackageProvider p = manager is "winget" or "msstore" ? new WinGetProvider(() => manager == "msstore", () => false) : all.First(x => x.Id == manager);
+        if (Environment.GetEnvironmentVariable("APPSHELF_LIMITED") == "1") Assert.False(Environment.IsPrivilegedProcess, "this run must not have administrator rights");
         Assert.True(await p.IsAvailableAsync(), $"{manager} was not found");
         var name = Environment.GetEnvironmentVariable("APPSHELF_PACKAGE")!;
         var queue = new OperationQueue(_ => p);
@@ -168,13 +201,17 @@ public sealed class ManagerRoundTrip
             Assert.True(op.State == OperationState.Succeeded, $"{kind}: {op.State}. {op.Progress.Text}");
         }
 
-        var hit = (await p.SearchAsync(name)).First(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        var hit = (await p.SearchAsync(name)).First(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && (p.Id != "winget" || x.Source == manager));
         await Do(OperationKind.Install, hit);
         var installed = await Find();
         Assert.True(installed is { HasUpdate: false }, $"after install: {installed}");
         Assert.Equal(hit.Key, installed!.Key); // or search would not show it as installed
         await Do(OperationKind.Uninstall, installed);
-        Assert.Null(await Find());
+        var time = System.Diagnostics.Stopwatch.StartNew();
+        var left = await Find();
+        var first = left;
+        while (left is not null && time.Elapsed < TimeSpan.FromSeconds(40)) { await Task.Delay(500); left = await Find(); }
+        Assert.True(first is null, $"still listed right after uninstalling: {first}; {(left is null ? $"gone after {time.Elapsed.TotalSeconds:0.0}s" : "and 40 s later")}");
 
         if (Environment.GetEnvironmentVariable("APPSHELF_OLD") is { Length: > 0 } old)
         {

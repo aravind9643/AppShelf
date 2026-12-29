@@ -1,18 +1,18 @@
-<Page x:Class="AppShelf.Pages.SearchPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:app="using:AppShelf" xmlns:c="using:AppShelf.Controls" xmlns:vm="using:AppShelf.ViewModels">
+<Page x:Class="AppShelf.Pages.SearchPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:app="using:AppShelf" xmlns:c="using:AppShelf.Controls" xmlns:vm="using:AppShelf.ViewModels" NavigationCacheMode="Enabled">
     <Grid Style="{StaticResource PageGrid}">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
         <Grid ColumnSpacing="16">
         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
         <ComboBox x:Name="SourceBox" Grid.Column="1" MinWidth="190" VerticalAlignment="Center" Visibility="Collapsed" SelectionChanged="ChangeSource" AutomationProperties.Name="Source" />
         <StackPanel>
-            <TextBlock Text="{x:Bind Title, Mode=OneWay}" Style="{StaticResource TitleTextBlockStyle}" TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock Text="{x:Bind Title, Mode=OneWay}" Style="{StaticResource PageTitle}" />
             <TextBlock Text="{x:Bind Status, Mode=OneWay}" Style="{StaticResource Quiet}" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
         </Grid>
         <InfoBar Grid.Row="1" IsOpen="{x:Bind HasProblem, Mode=OneWay}" IsClosable="False" Severity="Warning" Message="{x:Bind Problem, Mode=OneWay}" />
-        <ListView SelectionMode="None" IsItemClickEnabled="True" ItemClick="Open" ItemContainerStyle="{StaticResource Row}" Grid.Row="2" ItemsSource="{x:Bind Shown, Mode=OneWay}">
-            <ListView.ItemTemplate><DataTemplate x:DataType="vm:AppItem"><c:AppRow Item="{x:Bind}" Mode="Search" /></DataTemplate></ListView.ItemTemplate>
-        </ListView>
+        <c:AppGrid Grid.Row="2" ItemsSource="{x:Bind Shown, Mode=OneWay}">
+            <c:AppGrid.ItemTemplate><DataTemplate x:DataType="vm:AppItem"><c:AppCell Item="{x:Bind}" ShowSource="True" /></DataTemplate></c:AppGrid.ItemTemplate>
+        </c:AppGrid>
         <ProgressRing Grid.Row="2" IsActive="{x:Bind IsSearching, Mode=OneWay}" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="Searching" />
     </Grid>
 </Page>
