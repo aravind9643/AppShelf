@@ -263,9 +263,8 @@ public sealed class ChocolateyProvider(HttpClient http) : FeedProvider(http, "ht
 }
 
 /// <summary>Modules from the PowerShell Gallery. Windows PowerShell and PowerShell 7 keep separate sets.</summary>
-public abstract class GalleryProvider(HttpClient http, params string[] executables) : FeedProvider(http, "https://www.powershellgallery.com/api/v2/", executables)
+public abstract partial class GalleryProvider(HttpClient http, string edition, params string[] executables) : FeedProvider(http, "https://www.powershellgallery.com/api/v2/", executables)
 {
-    protected abstract string ListScript { get; }
     protected abstract string Script(OperationKind kind, string name);
     protected override string[] Arguments(OperationKind kind, string name) => Wrap(Script(kind, name));
     internal override bool Include(Entry e) => e.Tags.Contains("PSModule", StringComparison.Ordinal);
@@ -275,25 +274,46 @@ public abstract class GalleryProvider(HttpClient http, params string[] executabl
         "$ProgressPreference='SilentlyContinue';$ErrorActionPreference='Stop';[Console]::OutputEncoding=[Text.Encoding]::UTF8;[Net.ServicePointManager]::SecurityProtocol='Tls12';" +
         "try{" + script + ";exit 0}catch{[Console]::Error.WriteLine('Error: '+$_.Exception.Message);exit 1}"];
 
+    [GeneratedRegex("""<S N="(?<name>Version|Repository|Description)">(?<value>[^<]*)</S>""")] private static partial Regex Info();
+
     public override async Task<IReadOnlyList<AppPackage>> ListInstalledAsync(CancellationToken ct = default)
     {
-        var r = await Run(Quick, ct, Wrap(ListScript));
-        return r.ExitCode == 0 ? await WithLatestAsync(Parse(r.Output, Id), LatestAsync, ct) : throw Failure(r);
+        string[] roots = [Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)];
+        var all = await Task.Run(() => Read(roots.Where(r => r.Length > 0).Select(r => Path.Combine(r, edition, "Modules")), Id), ct);
+        var latest = await WithLatestAsync(all.Where(p => p.FromGallery).Select(p => p.Package), LatestAsync, ct);
+        return [.. latest, .. all.Where(p => !p.FromGallery).Select(p => p.Package)];
     }
 
-    /// <summary>Several versions of a module can be installed side by side. Only the newest matters here.</summary>
-    internal static List<AppPackage> Parse(string output, string provider) => output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(l => l.Split('|'))
-        .Where(c => c.Length == 2).GroupBy(c => c[0], c => c[1], StringComparer.OrdinalIgnoreCase)
-        .Select(g => (g.Key, Version: g.Aggregate((a, b) => Versions.IsNewer(b, a) ? b : a))).Select(p => new AppPackage(provider, provider, p.Key, p.Key, "", p.Version, p.Version)).ToList();
+    /// <summary>
+    /// Reads the note that PowerShell leaves beside every module it installs. Asking PowerShell itself can take minutes.
+    /// Several versions can be installed side by side; only the newest matters here.
+    /// </summary>
+    internal static List<(AppPackage Package, bool FromGallery)> Read(IEnumerable<string> folders, string provider)
+    {
+        var found = new Dictionary<string, (AppPackage Package, bool FromGallery)>(StringComparer.OrdinalIgnoreCase);
+        var hidden = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = true };
+        foreach (var module in folders.Where(Directory.Exists).SelectMany(f => Directory.EnumerateDirectories(f)))
+            foreach (var version in Directory.EnumerateDirectories(module))
+                foreach (var file in Directory.EnumerateFiles(version, "PSGetModuleInfo.xml", hidden))
+                {
+                    string text;
+                    try { text = File.ReadAllText(file); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
+                    var info = Info().Matches(text).GroupBy(m => m.Groups["name"].Value).ToDictionary(g => g.Key, g => g.First().Groups["value"].Value);
+                    var name = Path.GetFileName(module);
+                    var number = info.GetValueOrDefault("Version") is { Length: > 0 } v ? v : Path.GetFileName(version);
+                    if (found.TryGetValue(name, out var other) && !Versions.IsNewer(number, other.Package.InstalledVersion)) continue;
+                    var about = System.Net.WebUtility.HtmlDecode(info.GetValueOrDefault("Description") ?? "").Replace("_x000D__x000A_", " ").Replace("_x000A_", " ");
+                    found[name] = (new(provider, provider, name, name, about.Length > 200 ? about[..200] : about, number, number), info.GetValueOrDefault("Repository") == "PSGallery");
+                }
+        return [.. found.Values];
+    }
 }
 
-public sealed class WindowsPowerShellProvider(HttpClient http) : GalleryProvider(http)
+public sealed class WindowsPowerShellProvider(HttpClient http) : GalleryProvider(http, "WindowsPowerShell")
 {
     protected override string? Exe => Cli.FirstIn(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0"), "powershell.exe");
     public override string Id => "powershell";
     public override string DisplayName => "Windows PowerShell";
-    // Without the NuGet provider nothing can have been installed, and asking would only bring up a question to install it.
-    protected override string ListScript => "if(Get-PackageProvider -ListAvailable|?{$_.Name -eq 'NuGet'}){Get-InstalledModule -ErrorAction SilentlyContinue|%{$_.Name+'|'+$_.Version}}";
     protected override string Script(OperationKind kind, string name) => kind switch
     {
         OperationKind.Install => $"$null=Install-PackageProvider NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force;Install-Module -Name '{name}' -Scope CurrentUser -Repository PSGallery -Force",
@@ -302,11 +322,10 @@ public sealed class WindowsPowerShellProvider(HttpClient http) : GalleryProvider
     };
 }
 
-public sealed class PowerShell7Provider(HttpClient http) : GalleryProvider(http, "pwsh.exe")
+public sealed class PowerShell7Provider(HttpClient http) : GalleryProvider(http, "PowerShell", "pwsh.exe")
 {
     public override string Id => "pwsh";
     public override string DisplayName => "PowerShell 7";
-    protected override string ListScript => "Get-PSResource -ErrorAction SilentlyContinue|?{$_.Type -eq 'Module'}|%{$_.Name+'|'+$_.Version+$(if($_.Prerelease){'-'+$_.Prerelease})}";
     protected override string Script(OperationKind kind, string name) => kind switch
     {
         OperationKind.Install => $"Install-PSResource -Name '{name}' -Scope CurrentUser -Repository PSGallery -TrustRepository -AcceptLicense",

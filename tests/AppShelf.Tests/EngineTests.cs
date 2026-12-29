@@ -196,6 +196,16 @@ public sealed class LiveTests
         Assert.NotEmpty(d.Description);
     }
 
+    /// <summary>Each property of each result is a call to another process, so a careless read here is felt at once.</summary>
+    [Theory, InlineData("editor"), InlineData("player")]
+    public async Task Search_is_fast(string query)
+    {
+        await _winget.SearchAsync("vlc"); // starts winget
+        var time = System.Diagnostics.Stopwatch.StartNew();
+        var found = await _winget.SearchAsync(query);
+        Assert.True(time.Elapsed < TimeSpan.FromSeconds(3), $"{found.Count} results took {time.Elapsed.TotalSeconds:0.0}s");
+    }
+
     [Fact]
     public async Task Lists_installed_apps() => Assert.NotEmpty(await _winget.ListInstalledAsync());
 

@@ -1,6 +1,6 @@
 # AppShelf
 
-An app store for Windows. Find, install and update apps from one place, on top of [WinGet](https://github.com/microsoft/winget-cli), npm and pip. Built with WinUI 3 (Windows App SDK 2.7) and .NET 10.
+An app store for Windows. Find, install and update apps from one place, on top of [WinGet](https://github.com/microsoft/winget-cli) and eleven other package managers. Built with WinUI 3 (Windows App SDK 2.7) and .NET 10.
 
 ![The Discover page](docs/discover.png)
 
@@ -28,12 +28,20 @@ Download the `.msi` from the [latest release](https://github.com/aravind9643/App
 
 ## Where apps come from
 
-| Source | Search | Install, update, uninstall | Notes |
-| --- | --- | --- | --- |
-| WinGet | Yes | Yes | Always on |
-| Microsoft Store | Yes | Yes | Off until you turn it on in Settings. Microsoft receives your region |
-| npm | Yes | Yes | Global packages. Shown if npm is installed |
-| pip | Exact name only | Yes | PyPI has no search service. Shown if pip is installed |
+| Source | Finds | Notes |
+| --- | --- | --- |
+| WinGet | Desktop apps | Always on |
+| Microsoft Store | Store apps | Off until you turn it on in Settings. Microsoft receives your region |
+| Scoop | Portable apps and tools | Searches the buckets you have added |
+| Chocolatey | Desktop apps and tools | Windows asks for permission for each install, update and uninstall |
+| npm, Bun | Global command-line tools | Both use the npm registry |
+| pip, uv | Python packages and tools | Search needs the exact name, because PyPI has no search service |
+| Cargo | Rust programs | Built on your PC, so installs can take minutes and need the C++ build tools |
+| .NET Tool | Global .NET tools | Needs the .NET SDK |
+| PowerShell 7, Windows PowerShell | Modules from the PowerShell Gallery | Installed for your account only |
+| vcpkg | C++ libraries | Built on your PC, so installs can take a long time |
+
+Every source can install, update and uninstall. AppShelf uses the ones it finds on your PC; Settings shows the rest with a link to get them, and lets you turn any of them off.
 
 AppShelf hosts nothing itself. Each package manager downloads from the publisher and does its own checks.
 
@@ -53,7 +61,7 @@ Needs the .NET 10 SDK. Visual Studio is optional. This runs the tests, then buil
 .\build.ps1
 ```
 
-`dotnet test tests/AppShelf.Tests --filter Category=Live` runs the tests that use the real WinGet. They change nothing on your PC unless you set `APPSHELF_ALLOW_INSTALL=1`, which installs and removes `jq`.
+`dotnet test tests/AppShelf.Tests --filter Category=Live` runs the tests that use the real WinGet. They change nothing on your PC unless you set `APPSHELF_ALLOW_INSTALL=1`, which installs and removes `jq`. GitHub Actions also installs, updates and removes a small package with every other manager.
 
 For a new release, raise `Version` in `Directory.Build.props`, add `docs/releases/v<version>.md`, and push a tag with the same name. GitHub Actions tests it, installs and opens the `.msi`, and publishes it.
 
@@ -70,7 +78,8 @@ For a new release, raise `Version` in `Directory.Build.props`, add `docs/release
 
 - Installs run one at a time, because Windows Installer does not allow two at once.
 - Apps that WinGet cannot match to its catalogue show as "Other". They can be uninstalled, but not updated.
-- Scoop, Chocolatey and app list backup are not supported.
+- App list backup is not supported.
+- A Chocolatey task cannot be cancelled once it has permission, because it runs as administrator.
 - An AppShelf update is installed only if its size and SHA-256 match what GitHub published. This guards against damaged downloads, not against someone taking over the GitHub account.
 
 ## Licence

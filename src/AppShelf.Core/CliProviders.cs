@@ -35,8 +35,9 @@ public abstract class CliProvider(HttpClient http, params string[] executables) 
     /// <summary>Picks the line that explains the failure. Some managers write errors to normal output.</summary>
     protected PackageException Failure(CliResult r)
     {
-        var line = $"{r.Error}\n{r.Output}".Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault(l => l.Contains("error", StringComparison.OrdinalIgnoreCase));
-        return new(line is null ? $"{DisplayName} failed with code {r.ExitCode}." : line.Length > 300 ? line[..300] : line);
+        var lines = $"{r.Output}\n{r.Error}".Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var line = lines.FirstOrDefault(l => l.Contains("error", StringComparison.OrdinalIgnoreCase)) ?? lines.LastOrDefault() ?? $"{DisplayName} failed with code {r.ExitCode}.";
+        return new(line.Length > 300 ? line[..300] : line);
     }
 
     /// <summary>Looks up the newest version of each package, a few at a time. One that cannot be checked keeps its version.</summary>

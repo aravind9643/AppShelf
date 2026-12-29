@@ -6,6 +6,7 @@ namespace AppShelf.Core;
 /// <summary>
 /// Talks to winget through its COM API, so results do not depend on console text, language or window width.
 /// Never read DefaultInstallVersion for a list: winget downloads a manifest for each one, about a second per app.
+/// AvailableVersions has a similar cost, so only the installed list reads it.
 /// </summary>
 public sealed class WinGetProvider(Func<bool> includeStore, Func<bool> interactive) : IPackageProvider
 {
@@ -92,19 +93,27 @@ public sealed class WinGetProvider(Func<bool> includeStore, Func<bool> interacti
         return list;
     }
 
-    AppPackage ToPackage(CatalogPackage p, bool installed)
+    AppPackage ToInstalled(CatalogPackage p)
     {
         var newest = p.AvailableVersions.Count > 0 ? p.AvailableVersions[0] : null;
         var source = newest is null ? "" : newest.PackageCatalogId == "StoreEdgeFD" ? "msstore" : "winget";
-        return new(Id, source, p.Id, p.Name, "", installed ? p.InstalledVersion?.Version : null, newest?.Version, installed && p.IsUpdateAvailable);
+        return new(Id, source, p.Id, p.Name, "", p.InstalledVersion?.Version, newest?.Version, p.IsUpdateAvailable);
     }
 
-    public Task<IReadOnlyList<AppPackage>> SearchAsync(string query, CancellationToken ct = default) => Call<IReadOnlyList<AppPackage>>(async () =>
+    /// <summary>
+    /// Reads only names and ids. Anything about versions makes winget download a file for each result, which can add up
+    /// to half a minute. Each source is asked by itself, because that is the other way to know where a result is from.
+    /// </summary>
+    public async Task<IReadOnlyList<AppPackage>> SearchAsync(string query, CancellationToken ct = default)
     {
-        var catalog = await ConnectAsync(CompositeSearchBehavior.RemotePackagesFromRemoteCatalogs, Sources, ct);
-        var found = await FindAsync(catalog, Query(PackageMatchField.CatalogDefault, PackageFieldMatchOption.ContainsCaseInsensitive, query, 60), ct);
-        return found.Select(p => ToPackage(p, false)).ToList();
-    }, ct);
+        var parts = await Task.WhenAll(Sources.Select(source => Call(async () =>
+        {
+            var catalog = await ConnectAsync(CompositeSearchBehavior.RemotePackagesFromRemoteCatalogs, [source], ct);
+            var found = await FindAsync(catalog, Query(PackageMatchField.CatalogDefault, PackageFieldMatchOption.ContainsCaseInsensitive, query, 60), ct);
+            return found.Select(p => new AppPackage(Id, source, p.Id, p.Name)).ToList();
+        }, ct)));
+        return parts.SelectMany(p => p).ToList();
+    }
 
     /// <summary>Which of these ids are in the catalogue, found with one query.</summary>
     internal Task<HashSet<string>> ExistingAsync(IEnumerable<string> ids, CancellationToken ct = default) => Call(async () =>
@@ -122,7 +131,7 @@ public sealed class WinGetProvider(Func<bool> includeStore, Func<bool> interacti
         foreach (var p in await FindAsync(catalog, Query(default, default, null), ct))
         {
             ct.ThrowIfCancellationRequested();
-            list.Add(ToPackage(p, true));
+            list.Add(ToInstalled(p));
         }
         return list;
     }, ct);

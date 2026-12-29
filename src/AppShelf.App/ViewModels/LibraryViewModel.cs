@@ -160,18 +160,32 @@ public partial class LibraryViewModel : ObservableObject
 
     public void ArtworkSettingChanged() { foreach (var i in _items.Values.ToList()) i.ArtworkChanged(); _ = LoadArtworkAsync(); }
 
-    /// <summary>Asks every source at once, best matches of each first. Returns the apps and a message about anything that failed.</summary>
-    public async Task<(List<AppItem> Apps, string Problem)> SearchAsync(string query, CancellationToken ct)
+    /// <summary>
+    /// Asks every source at once and reports each time one answers, so a slow catalogue never holds up the others.
+    /// Apps stay in the order of Services.Providers, desktop apps first: developer catalogues have a package for almost any word.
+    /// </summary>
+    public async Task SearchAsync(string query, Action<List<AppItem>, string, bool> report, CancellationToken ct)
     {
-        var parts = await Task.WhenAll(_s.Providers.Where(_s.IsEnabled).Select(async p =>
-        {
-            try { return (Found: await p.IsAvailableAsync(ct) ? await p.SearchAsync(query, ct) : [], Problem: ""); }
-            catch (PackageException e) { return (Found: (IReadOnlyList<AppPackage>)[], Problem: e.Message); }
-        }));
-        ct.ThrowIfCancellationRequested();
         int Rank(AppPackage p) => p.Name.Equals(query, StringComparison.OrdinalIgnoreCase) ? 0 : p.Name.StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 1 : p.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ? 2 : 3;
-        // In the order of Services.Providers, desktop apps first: developer catalogues have a package for almost any word.
-        var apps = parts.SelectMany(p => p.Found.OrderBy(Rank)).Select(Get).ToList();
-        return (apps, string.Join(" ", parts.Select(p => p.Problem).Where(t => t.Length > 0).Distinct()));
+        var providers = _s.Providers.Where(_s.IsEnabled).ToList();
+        var found = new List<AppItem>?[providers.Count];
+        var problems = new List<string>();
+        int waiting = providers.Count;
+
+        await Task.WhenAll(providers.Select(async (p, n) =>
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(TimeSpan.FromSeconds(25));
+            try
+            {
+                if (await p.IsAvailableAsync(limit.Token)) found[n] = (await p.SearchAsync(query, limit.Token)).OrderBy(Rank).Select(Get).ToList();
+            }
+            catch (PackageException e) { problems.Add($"{p.DisplayName}: {e.Message}"); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { problems.Add($"{p.DisplayName} took too long to answer."); }
+            catch (Exception e) when (e is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or IOException) { problems.Add($"{p.DisplayName} did not answer as expected."); }
+            ct.ThrowIfCancellationRequested();
+            waiting--;
+            if (found[n] is { Count: > 0 } || waiting == 0) report(found.OfType<List<AppItem>>().SelectMany(l => l).ToList(), string.Join(" ", problems), waiting == 0);
+        }));
     }
 }

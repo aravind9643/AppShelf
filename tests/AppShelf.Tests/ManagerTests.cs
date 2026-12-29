@@ -38,7 +38,24 @@ public sealed class ManagerParsingTests
     public void Dotnet_reads_the_table() => Assert.Equal("2.1.4", Assert.Single(DotNetToolProvider.Parse("Package Id      Version      Commands\r\n-------------------------\r\ndotnetsay       2.1.4        dotnetsay\r\n")).InstalledVersion);
 
     [Fact]
-    public void Gallery_keeps_the_newest_of_several_versions() => Assert.Equal("5.10.0", Assert.Single(GalleryProvider.Parse("Pester|5.9.0\r\nPester|5.10.0\r\n", "pwsh")).InstalledVersion);
+    public void Gallery_keeps_the_newest_of_several_versions()
+    {
+        var dir = Directory.CreateTempSubdirectory("appshelf").FullName;
+        try
+        {
+            foreach (var (name, version, repository) in new[] { ("Pester", "5.9.0", "PSGallery"), ("Pester", "5.10.0", "PSGallery"), ("Mine", "1.0", "Work") })
+            {
+                var f = Directory.CreateDirectory(Path.Combine(dir, name, version)).FullName + @"\PSGetModuleInfo.xml";
+                File.WriteAllText(f, $"""<Objs><S N="Name">{name}</S><S N="Version">{version}</S><S N="Description">A &amp; B</S><S N="Repository">{repository}</S></Objs>""");
+                File.SetAttributes(f, FileAttributes.Hidden); // as PowerShell does
+            }
+            Directory.CreateDirectory(Path.Combine(dir, "BuiltIn", "1.0"));
+            var list = GalleryProvider.Read([dir, dir + "-missing"], "pwsh");
+            Assert.Equal(["Mine False 1.0", "Pester True 5.10.0"], list.Select(p => $"{p.Package.Id} {p.FromGallery} {p.Package.InstalledVersion}").Order());
+            Assert.Equal("A & B", list[0].Package.Summary);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 
     [Fact]
     public void Vcpkg_reads_libraries_and_updates()

@@ -27,18 +27,25 @@ public sealed partial class SearchPage : Page
         Title = $"Results for “{query}”";
         Status = "Searching";
         IsSearching = true;
-        try
-        {
-            (_all, var problem) = await App.Services.Library.SearchAsync(query, search.Token);
-            Problem = problem;
-            Status = _all.Count > 0 ? $"{_all.Count(a => !IsRepeat(a))} found" : problem.Length > 0 ? "" : "Nothing found. Check the spelling, or try the publisher's name.";
-            var sources = _all.GroupBy(a => a.SourceName).Select(g => new SourceChoice(g.Key, $"{g.Key} ({g.Count()})")).ToList();
-            SourceBox.ItemsSource = sources.Prepend(new(null, "All sources")).ToList();
-            SourceBox.SelectedIndex = 0;
-            SourceBox.Visibility = Ui.VisibleIf(sources.Count > 1);
-        }
+        try { await App.Services.Library.SearchAsync(query, Show, search.Token); }
         catch (OperationCanceledException) { /* the user moved on */ }
         finally { IsSearching = false; }
+    }
+
+    void Show(List<AppItem> apps, string problem, bool done)
+    {
+        _all = apps;
+        Problem = problem;
+        int count = _all.Count(a => !IsRepeat(a));
+        IsSearching = !done && count == 0;
+        Status = !done ? $"{count} found so far" : count > 0 ? $"{count} found" : problem.Length > 0 ? "" : "Nothing found. Check the spelling, or try the publisher's name.";
+
+        // Keeps the chosen source while more results arrive.
+        var chosen = (SourceBox.SelectedItem as SourceChoice)?.Name;
+        var choices = _all.GroupBy(a => a.SourceName).Select(g => new SourceChoice(g.Key, $"{g.Key} ({g.Count()})")).Prepend(new(null, "All sources")).ToList();
+        SourceBox.ItemsSource = choices;
+        SourceBox.SelectedItem = choices.Find(c => c.Name == chosen) ?? choices[0];
+        SourceBox.Visibility = Ui.VisibleIf(choices.Count > 2);
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e) => _search?.Cancel();
@@ -46,7 +53,7 @@ public sealed partial class SearchPage : Page
     sealed record SourceChoice(string? Name, string Label) { public override string ToString() => Label; }
 
     void ChangeSource(object sender, SelectionChangedEventArgs e) =>
-        Shown = SourceBox.SelectedItem is SourceChoice { Name: { } name } ? _all.Where(a => a.SourceName == name).ToList() : _all.Where(a => !IsRepeat(a)).ToList();
+        Shown = SourceBox.SelectedItem is not SourceChoice choice ? Shown : choice.Name is { } name ? _all.Where(a => a.SourceName == name).ToList() : _all.Where(a => !IsRepeat(a)).ToList();
 
     /// <summary>Some managers share a catalogue. With all sources shown, list each package once, under the first of them.</summary>
     bool IsRepeat(AppItem a) => (a.Package.Provider switch { "bun" => "npm", "uv" => "pip", "powershell" => "pwsh", _ => null }) is { } first
