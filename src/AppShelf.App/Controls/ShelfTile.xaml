@@ -1,11 +1,9 @@
-<UserControl x:Class="AppShelf.Controls.ShelfTile" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:app="using:AppShelf" xmlns:c="using:AppShelf.Controls" xmlns:vm="using:AppShelf.ViewModels" IsTabStop="False" Width="172">
+<UserControl x:Class="AppShelf.Controls.ShelfTile" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:app="using:AppShelf" xmlns:c="using:AppShelf.Controls" xmlns:vm="using:AppShelf.ViewModels" IsTabStop="False">
     <Grid PointerEntered="Lift" PointerExited="Lower" PointerCanceled="Lower" PointerCaptureLost="Lower">
-        <Grid.RowDefinitions><RowDefinition Height="96" /><RowDefinition Height="6" /><RowDefinition Height="8" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <Border Grid.Row="1" Background="{ThemeResource ShelfBrush}" />
-        <Border Grid.Row="2" Background="{ThemeResource ShelfShadeBrush}" />
-        <Button Grid.RowSpan="4" Margin="0,0,8,0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" BorderThickness="0" Style="{StaticResource Bare}" Command="{x:Bind Item.OpenCommand, Mode=OneWay}" AutomationProperties.Name="{x:Bind Item.Name, Mode=OneWay}" />
+        <Grid.RowDefinitions><RowDefinition Height="96" /><RowDefinition Height="12" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <Button Grid.RowSpan="3" Margin="0,0,8,0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" BorderThickness="0" Style="{StaticResource Bare}" Command="{x:Bind Item.OpenCommand, Mode=OneWay}" AutomationProperties.Name="{x:Bind Item.Name, Mode=OneWay}" />
         <c:AppIcon x:Name="Icon" Item="{x:Bind Item, Mode=OneWay}" Standing="True" Width="72" Height="72" Margin="8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Bottom" IsHitTestVisible="False" />
-        <StackPanel Grid.Row="3" Margin="8,8,20,12" Spacing="2">
+        <StackPanel Grid.Row="2" Margin="8,8,20,12" Spacing="2">
             <TextBlock Text="{x:Bind Item.Name, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
             <TextBlock Text="{x:Bind Item.Subtitle, Mode=OneWay}" Style="{StaticResource Quiet}" Height="34" MaxLines="2" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
             <c:ActionButton Item="{x:Bind Item, Mode=OneWay}" Edge="Left" BusyWidth="140" Margin="0,8,0,0" />

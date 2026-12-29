@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml.Input;
 
 namespace AppShelf.Controls;
 
-/// <summary>An app standing on a shelf. The tiles touch, so together their boards make one shelf.</summary>
+/// <summary>An app standing on a shelf. The shelf itself is drawn once, by Shelf.</summary>
 public sealed partial class ShelfTile : UserControl
 {
     public static readonly DependencyProperty ItemProperty = DependencyProperty.Register(nameof(Item), typeof(AppItem), typeof(ShelfTile),

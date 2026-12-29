@@ -12,6 +12,9 @@ public sealed partial class Shelf : UserControl
         new(null, (d, _) => ((Shelf)d).Fill()));
     public AppCollection? Collection { get => (AppCollection?)GetValue(CollectionProperty); set => SetValue(CollectionProperty, value); }
 
+    const double Narrowest = 172;
+    double _tile = Narrowest;
+
     public Shelf() => InitializeComponent();
 
     void Fill()
@@ -29,11 +32,19 @@ public sealed partial class Shelf : UserControl
     void OnMore(object sender, RoutedEventArgs e) => App.Window.Browse(Collection!.Title);
     void GoBack(object sender, RoutedEventArgs e) => Move(-1);
     void GoForward(object sender, RoutedEventArgs e) => Move(1);
-    /// <summary>One screenful of whole tiles.</summary>
-    void Move(int way) => Scroller.ScrollBy(way * Math.Max(172, Math.Floor(Scroller.ViewportWidth / 172) * 172), 0);
+    void Move(int way) => Scroller.ScrollBy(way * Scroller.ViewportWidth, 0);
 
     void OnView(ScrollView sender, object args) => Arrows();
-    void OnSize(object sender, SizeChangedEventArgs e) => Arrows();
+    /// <summary>Widens the tiles so that a whole number of them fills the shelf, and none is cut off at the end.</summary>
+    void OnSize(object sender, SizeChangedEventArgs e)
+    {
+        int first = (int)Math.Round(Scroller.HorizontalOffset / _tile);
+        _tile = e.NewSize.Width / Math.Max(1, Math.Floor(e.NewSize.Width / Narrowest));
+        Columns.MinItemWidth = _tile; // the layout sizes the tiles: setting each one's width makes WinUI stop with a layout cycle
+        if (first > 0) DispatcherQueue.TryEnqueue(() => Scroller.ScrollTo(first * _tile, 0));
+        Arrows();
+    }
+
     void Arrows()
     {
         Back.IsEnabled = Scroller.HorizontalOffset > 1;

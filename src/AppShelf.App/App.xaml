@@ -8,9 +8,9 @@
             </ResourceDictionary.MergedDictionaries>
             <!-- The shelf that icons stand on. The rest of the palette is the one Windows provides. -->
             <ResourceDictionary.ThemeDictionaries>
-                <ResourceDictionary x:Key="Light"><SolidColorBrush x:Key="ShelfBrush" Color="#C9D1DA" /><SolidColorBrush x:Key="ShelfShadeBrush" Color="#14000000" /></ResourceDictionary>
-                <ResourceDictionary x:Key="Dark"><SolidColorBrush x:Key="ShelfBrush" Color="#4B5661" /><SolidColorBrush x:Key="ShelfShadeBrush" Color="#33000000" /></ResourceDictionary>
-                <ResourceDictionary x:Key="HighContrast"><SolidColorBrush x:Key="ShelfBrush" Color="{ThemeResource SystemColorWindowTextColor}" /><SolidColorBrush x:Key="ShelfShadeBrush" Color="Transparent" /></ResourceDictionary>
+                <ResourceDictionary x:Key="Light"><SolidColorBrush x:Key="ShelfBrush" Color="#C9D1DA" /></ResourceDictionary>
+                <ResourceDictionary x:Key="Dark"><SolidColorBrush x:Key="ShelfBrush" Color="#4B5661" /></ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast"><SolidColorBrush x:Key="ShelfBrush" Color="{ThemeResource SystemColorWindowTextColor}" /></ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <Style x:Key="Card" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
