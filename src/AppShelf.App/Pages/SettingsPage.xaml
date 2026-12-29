@@ -12,20 +12,24 @@
                     <ToggleSwitch Grid.Column="1" IsOn="{x:Bind IncludeStore, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="Microsoft Store apps" />
                 </Grid>
             </Border>
-            <Border Style="{StaticResource Card}">
-                <Grid ColumnSpacing="24">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <StackPanel VerticalAlignment="Center"><TextBlock Text="npm" /><TextBlock Text="Command-line tools you installed globally with npm." Style="{StaticResource Quiet}" /></StackPanel>
-                    <ToggleSwitch Grid.Column="1" IsOn="{x:Bind UseNpm, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="npm" />
-                </Grid>
-            </Border>
-            <Border Style="{StaticResource Card}">
-                <Grid ColumnSpacing="24">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <StackPanel VerticalAlignment="Center"><TextBlock Text="pip" /><TextBlock Text="Python packages in your main Python installation." Style="{StaticResource Quiet}" /></StackPanel>
-                    <ToggleSwitch Grid.Column="1" IsOn="{x:Bind UsePip, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" AutomationProperties.Name="pip" />
-                </Grid>
-            </Border>
+            <ItemsRepeater ItemsSource="{x:Bind Sources}">
+                <ItemsRepeater.Layout><StackLayout Spacing="4" /></ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SourceItem">
+                        <Border Style="{StaticResource Card}">
+                            <Grid ColumnSpacing="24">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center"><TextBlock Text="{x:Bind Name}" /><TextBlock Text="{x:Bind Description}" Style="{StaticResource Quiet}" /></StackPanel>
+                                <ToggleSwitch Grid.Column="1" IsOn="{x:Bind IsOn, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" Visibility="{x:Bind IsFound, Mode=OneWay}" AutomationProperties.Name="{x:Bind Name}" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Visibility="{x:Bind IsMissing, Mode=OneWay}">
+                                    <TextBlock Text="Not on this PC" Style="{StaticResource Quiet}" VerticalAlignment="Center" />
+                                    <Button Content="Get it" Command="{x:Bind GetCommand}" AutomationProperties.Name="{x:Bind GetName}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
             <TextBlock Text="Installing" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,16,0,4" AutomationProperties.HeadingLevel="Level2" />
             <Border Style="{StaticResource Card}">
                 <Grid ColumnSpacing="24">

@@ -11,8 +11,7 @@ public sealed partial class SettingsPage : Page
     public UpdateViewModel Updates { get; } = App.Services.UpdateVm;
 
     public bool IncludeStore { get => S.IncludeStore; set => Set(S.IncludeStore, value, v => S.IncludeStore = v, reload: true); }
-    public bool UseNpm { get => S.UseNpm; set => Set(S.UseNpm, value, v => S.UseNpm = v, reload: true); }
-    public bool UsePip { get => S.UsePip; set => Set(S.UsePip, value, v => S.UsePip = v, reload: true); }
+    public IReadOnlyList<SourceItem> Sources { get; } = App.Services.Providers.Where(p => p.Id != "winget").Select(p => new SourceItem(App.Services, p)).ToList();
     public bool Interactive { get => S.Interactive; set => Set(S.Interactive, value, v => S.Interactive = v); }
     public bool WebArtwork
     {

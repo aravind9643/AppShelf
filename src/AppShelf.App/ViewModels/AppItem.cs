@@ -21,7 +21,7 @@ public partial class AppItem : ObservableObject
     public string Summary => Package.Summary;
     /// <summary>Ids of apps from no catalogue are registry keys, which mean nothing to people.</summary>
     public string Subtitle => Package.Summary.Length > 0 ? Package.Summary : Package.Source.Length == 0 || Package.Id == Package.Name ? "" : Package.Id;
-    public string SourceName => Package.Source switch { "winget" => "WinGet", "msstore" => "Microsoft Store", "" => "Other", var s => s };
+    public string SourceName => Package.Source switch { "winget" => "WinGet", "msstore" => "Microsoft Store", "" => "Other", _ => _s.Providers.First(p => p.Id == Package.Provider).DisplayName };
     public bool IsInstalled => Package.InstalledVersion is not null;
     public bool HasUpdate => Package.HasUpdate;
     public bool IsIgnored => _s.Settings.Ignored.Contains(Package.Key);

@@ -35,7 +35,9 @@ public sealed class Services
     {
         Settings = Store.Load();
         Http.DefaultRequestHeaders.UserAgent.ParseAdd("AppShelf");
-        Providers = [new WinGetProvider(() => Settings.IncludeStore, () => Settings.Interactive), new NpmProvider(Http), new PipProvider(Http)];
+        Providers = [new WinGetProvider(() => Settings.IncludeStore, () => Settings.Interactive), new ScoopProvider(Http), new ChocolateyProvider(Http),
+            new NpmProvider(Http), new BunProvider(Http), new PipProvider(Http), new UvProvider(Http), new CargoProvider(Http), new DotNetToolProvider(Http),
+            new PowerShell7Provider(Http), new WindowsPowerShellProvider(Http), new VcpkgProvider(Http)];
         Queue = new(id => Providers.First(p => p.Id == id));
         Artwork = new(Http, SettingsStore.DefaultFolder);
         Library = new(this);
@@ -43,5 +45,5 @@ public sealed class Services
     }
 
     public void Save() => Store.Save(Settings);
-    public bool IsEnabled(IPackageProvider p) => p.Id switch { "npm" => Settings.UseNpm, "pip" => Settings.UsePip, _ => true };
+    public bool IsEnabled(IPackageProvider p) => p.Id == "winget" || !Settings.Disabled.Contains(p.Id);
 }

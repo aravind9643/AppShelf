@@ -9,8 +9,11 @@ public sealed class AppSettings
     public DateTime LastUpdateCheck { get; set; }
     /// <summary>Off by default: the Store has its own terms and receives the PC's region.</summary>
     public bool IncludeStore { get; set; }
-    public bool UseNpm { get; set; } = true;
-    public bool UsePip { get; set; } = true;
+    /// <summary>Ids of package managers that are turned off. New ones start on, and do nothing unless installed.</summary>
+    public HashSet<string> Disabled { get; set; } = [];
+    // Version 1.0 saved these two. They are only read, so that its choices carry over.
+    public bool UseNpm { set { if (!value) Disabled.Add("npm"); } }
+    public bool UsePip { set { if (!value) Disabled.Add("pip"); } }
     public bool WebArtwork { get; set; } = true;
     public bool Interactive { get; set; }
     /// <summary>Keys of apps whose updates are hidden.</summary>

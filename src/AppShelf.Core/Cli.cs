@@ -25,6 +25,24 @@ public static partial class Cli
         return null;
     }
 
+    /// <summary>Turns a PATH-style folder and names into the first file that exists.</summary>
+    public static string? FirstIn(string? folder, params string[] names) =>
+        string.IsNullOrEmpty(folder) || !Path.IsPathFullyQualified(folder) ? null : names.Select(n => Path.Combine(folder, n)).FirstOrDefault(File.Exists);
+
+    /// <summary>Asks Windows for administrator rights. Its output cannot be read, and it cannot be stopped from here.</summary>
+    public static async Task<int> RunElevatedAsync(string exe, IEnumerable<string> args)
+    {
+        var info = new ProcessStartInfo(exe) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
+        foreach (var a in args) info.ArgumentList.Add(a);
+        try
+        {
+            using var p = Process.Start(info) ?? throw new PackageException($"Could not start {Path.GetFileName(exe)}.");
+            await p.WaitForExitAsync();
+            return p.ExitCode;
+        }
+        catch (System.ComponentModel.Win32Exception e) when (e.NativeErrorCode == 1223) { throw new PackageException("Permission was not given in the Windows prompt.", e); }
+    }
+
     public static async Task<CliResult> RunAsync(string exe, IEnumerable<string> args, TimeSpan timeout, CancellationToken ct)
     {
         var info = new ProcessStartInfo(exe)
@@ -34,6 +52,11 @@ public static partial class Cli
         };
         foreach (var a in args) info.ArgumentList.Add(a);
         info.Environment["PYTHONIOENCODING"] = "utf-8";
+        info.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en";
+        info.Environment["DOTNET_NOLOGO"] = "1";
+        info.Environment["NO_COLOR"] = "1";
+        // Each PowerShell edition builds its own; one inherited from the other edition breaks its modules.
+        if (Path.GetFileNameWithoutExtension(exe).ToLowerInvariant() is "powershell" or "pwsh") info.Environment.Remove("PSModulePath");
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(timeout);
         using var p = Process.Start(info) ?? throw new PackageException($"Could not start {Path.GetFileName(exe)}.");

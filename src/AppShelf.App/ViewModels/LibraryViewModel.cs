@@ -84,6 +84,9 @@ public partial class LibraryViewModel : ObservableObject
         finally { IsLoading = false; }
     }
 
+    /// <summary>Loads or clears one source, after it is turned on or off.</summary>
+    public async Task ReloadAsync(IPackageProvider provider) { if (await LoadAsync(provider) is { Length: > 0 } problem) Problem = problem; }
+
     async Task<string> LoadAsync(IPackageProvider provider)
     {
         try
@@ -157,7 +160,7 @@ public partial class LibraryViewModel : ObservableObject
 
     public void ArtworkSettingChanged() { foreach (var i in _items.Values.ToList()) i.ArtworkChanged(); _ = LoadArtworkAsync(); }
 
-    /// <summary>Asks every source at once, best matches first. Returns the apps and a message about anything that failed.</summary>
+    /// <summary>Asks every source at once, best matches of each first. Returns the apps and a message about anything that failed.</summary>
     public async Task<(List<AppItem> Apps, string Problem)> SearchAsync(string query, CancellationToken ct)
     {
         var parts = await Task.WhenAll(_s.Providers.Where(_s.IsEnabled).Select(async p =>
@@ -167,7 +170,7 @@ public partial class LibraryViewModel : ObservableObject
         }));
         ct.ThrowIfCancellationRequested();
         int Rank(AppPackage p) => p.Name.Equals(query, StringComparison.OrdinalIgnoreCase) ? 0 : p.Name.StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 1 : p.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ? 2 : 3;
-        // Desktop apps first: npm and pip have a package for almost any word.
+        // In the order of Services.Providers, desktop apps first: developer catalogues have a package for almost any word.
         var apps = parts.SelectMany(p => p.Found.OrderBy(Rank)).Select(Get).ToList();
         return (apps, string.Join(" ", parts.Select(p => p.Problem).Where(t => t.Length > 0).Distinct()));
     }

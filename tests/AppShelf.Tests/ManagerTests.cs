@@ -1,0 +1,160 @@
+using System.Text.Json;
+using AppShelf.Core;
+
+namespace AppShelf.Tests;
+
+public sealed class ManagerParsingTests
+{
+    [Theory]
+    [InlineData("1.10.0", "1.9.9", true), InlineData("1.0", "1.0.0", false), InlineData("2.0.0", "2.0.0-beta.1", true), InlineData("2.0.0-beta.10", "2.0.0-beta.9", true)]
+    [InlineData("1.9.0", "2.0.0-beta", false), InlineData("v1.2", "1.1", true), InlineData("1.0.0+b", "1.0.0+a", false), InlineData(null, "1", false), InlineData("", "1", false)]
+    public void Only_really_newer_versions_count(string? candidate, string? current, bool newer) => Assert.Equal(newer, Versions.IsNewer(candidate, current));
+
+    [Fact]
+    public void Chocolatey_skips_pinned_packages()
+    {
+        var list = ChocolateyProvider.Parse("jq|1.7.1\r\nvlc|3.0.1\r\ngit|2.0\r\n", "jq|1.7.1|1.8.2|false\r\nvlc|3.0.1|3.0.2|true\r\n");
+        Assert.Equal("1.8.2", Assert.Single(list, p => p.HasUpdate).AvailableVersion);
+        Assert.Equal(3, list.Count);
+    }
+
+    [Fact]
+    public void Cargo_tells_registry_installs_from_others()
+    {
+        var list = CargoProvider.Parse("ripgrep v14.0.0:\n    rg.exe\nmine v0.1.0 (C:\\src\\mine):\n    mine.exe\n");
+        Assert.Equal([("ripgrep", true), ("mine", false)], list.Select(p => (p.Package.Id, p.FromRegistry)));
+        Assert.Equal("1.10.0", CargoProvider.NewestInIndex("""{"vers":"1.9.0","yanked":false}""" + "\n" + """{"vers":"1.10.0","yanked":false}""" + "\n" + """{"vers":"1.11.0","yanked":true}""" + "\n" + """{"vers":"2.0.0-rc.1","yanked":false}"""));
+    }
+
+    [Fact]
+    public void Uv_reads_versions_and_updates()
+    {
+        var p = Assert.Single(UvProvider.Parse("ruff v0.1.0\n- ruff.exe\n", "ruff v0.1.0 [latest: 0.2.0]\n- ruff.exe\n"));
+        Assert.Equal(("ruff", "0.1.0", "0.2.0", true), (p.Id, p.InstalledVersion, p.AvailableVersion, p.HasUpdate));
+        Assert.Empty(UvProvider.Parse("No tools installed\n", ""));
+    }
+
+    [Fact]
+    public void Dotnet_reads_the_table() => Assert.Equal("2.1.4", Assert.Single(DotNetToolProvider.Parse("Package Id      Version      Commands\r\n-------------------------\r\ndotnetsay       2.1.4        dotnetsay\r\n")).InstalledVersion);
+
+    [Fact]
+    public void Gallery_keeps_the_newest_of_several_versions() => Assert.Equal("5.10.0", Assert.Single(GalleryProvider.Parse("Pester|5.9.0\r\nPester|5.10.0\r\n", "pwsh")).InstalledVersion);
+
+    [Fact]
+    public void Vcpkg_reads_libraries_and_updates()
+    {
+        var list = VcpkgProvider.Parse("""{"zlib:x64-windows":{"package_name":"zlib","triplet":"x64-windows","version":"1.2","port_version":0,"features":[],"desc":["A library"]}}""",
+            "The following packages differ from their port versions:\n    zlib:x64-windows                 1.2 -> 1.3\n");
+        Assert.Equal(("zlib:x64-windows", "1.3", true), (list[0].Id, list[0].AvailableVersion, list[0].HasUpdate));
+    }
+
+    [Fact]
+    public void Scoop_and_Bun_read_their_folders()
+    {
+        var dir = Directory.CreateTempSubdirectory("appshelf").FullName;
+        void Write(string file, string text) { var f = Path.Combine(dir, file); Directory.CreateDirectory(Path.GetDirectoryName(f)!); File.WriteAllText(f, text); }
+        try
+        {
+            Write(@"apps\jq\current\manifest.json", """{"version":"1.7","description":"JSON"}""");
+            Write(@"apps\jq\current\install.json", """{"bucket":"main"}""");
+            Write(@"apps\held\current\manifest.json", """{"version":"1"}""");
+            Write(@"apps\held\current\install.json", """{"bucket":"main","hold":true}""");
+            Write(@"buckets\main\bucket\jq.json", """{"version":"1.8"}""");
+            Write(@"buckets\main\bucket\held.json", """{"version":"2"}""");
+            var scoop = new ScoopProvider(new(), dir).Installed();
+            var jq = Assert.Single(scoop, p => p.HasUpdate);
+            Assert.Equal(("main/jq", "1.7", "1.8"), (jq.Id, jq.InstalledVersion, jq.AvailableVersion));
+            Assert.Equal(2, scoop.Count);
+
+            Write(@"bun\package.json", """{"dependencies":{"@a/b":"^1.0.0"}}""");
+            Write(@"bun\node_modules\@a\b\package.json", """{"version":"1.2.0"}""");
+            Assert.Equal("1.2.0", Assert.Single(BunProvider.Read(Path.Combine(dir, "bun"))).InstalledVersion);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Theory, InlineData("""{"UseNpm":false,"UsePip":true}""", "npm"), InlineData("""{"UsePip":false}""", "pip")]
+    public void Sources_turned_off_in_version_1_0_stay_off(string old, string off) => Assert.Equal([off], JsonSerializer.Deserialize<AppSettings>(old)!.Disabled);
+}
+
+[Trait("Category", "Live")]
+public sealed class ManagerLiveTests
+{
+    static readonly HttpClient Http = Create();
+    static HttpClient Create() { var h = new HttpClient(); h.DefaultRequestHeaders.UserAgent.ParseAdd("AppShelf"); return h; }
+
+    static IPackageProvider Provider(string id) => id switch
+    {
+        "npm" => new NpmProvider(Http), "bun" => new BunProvider(Http), "pip" => new PipProvider(Http), "uv" => new UvProvider(Http), "cargo" => new CargoProvider(Http), "dotnet" => new DotNetToolProvider(Http),
+        "choco" => new ChocolateyProvider(Http), "powershell" => new WindowsPowerShellProvider(Http), "pwsh" => new PowerShell7Provider(Http), "vcpkg" => new VcpkgProvider(Http), "scoop" => new ScoopProvider(Http),
+        _ => throw new ArgumentException(id)
+    };
+
+    [Theory]
+    [InlineData("npm", "cowsay"), InlineData("bun", "cowsay"), InlineData("pip", "pycowsay"), InlineData("uv", "pycowsay"), InlineData("cargo", "ripgrep"), InlineData("dotnet", "dotnetsay")]
+    [InlineData("choco", "jq"), InlineData("powershell", "Pester"), InlineData("pwsh", "Pester"), InlineData("vcpkg", "zlib")]
+    public async Task Catalogue_search_and_details_work(string id, string query)
+    {
+        var p = Provider(id);
+        var hit = (await p.SearchAsync(query)).First(x => x.Name.Equals(query, StringComparison.OrdinalIgnoreCase));
+        Assert.False(string.IsNullOrEmpty(hit.AvailableVersion));
+        Assert.False(string.IsNullOrEmpty((await p.GetDetailsAsync(hit)).Description));
+    }
+
+    /// <summary>Changes nothing: lists whatever each manager on this PC has.</summary>
+    [Theory, InlineData("npm"), InlineData("pip"), InlineData("powershell"), InlineData("pwsh"), InlineData("dotnet")]
+    public async Task Listing_works_where_the_manager_exists(string id)
+    {
+        var p = Provider(id);
+        if (await p.IsAvailableAsync()) Assert.All(await p.ListInstalledAsync(), x => Assert.False(string.IsNullOrEmpty(x.InstalledVersion)));
+    }
+}
+
+/// <summary>
+/// Installs, updates and uninstalls one small package with the manager named in APPSHELF_MANAGER. APPSHELF_OLD holds a
+/// command that installs an old version of it. Changes the PC, so CI runs it, one manager per job.
+/// </summary>
+[Trait("Category", "Manager")]
+public sealed class ManagerRoundTrip
+{
+    [Fact]
+    public async Task Installs_updates_and_uninstalls()
+    {
+        var manager = Environment.GetEnvironmentVariable("APPSHELF_MANAGER");
+        if (string.IsNullOrEmpty(manager)) return;
+        using var http = new HttpClient();
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("AppShelf");
+        IPackageProvider[] all = [new NpmProvider(http), new BunProvider(http), new PipProvider(http), new UvProvider(http), new CargoProvider(http), new DotNetToolProvider(http), new ChocolateyProvider(http), new WindowsPowerShellProvider(http), new PowerShell7Provider(http), new VcpkgProvider(http), new ScoopProvider(http)];
+        var p = all.First(x => x.Id == manager);
+        Assert.True(await p.IsAvailableAsync(), $"{manager} was not found");
+        var name = Environment.GetEnvironmentVariable("APPSHELF_PACKAGE")!;
+        var queue = new OperationQueue(_ => p);
+        async Task<AppPackage?> Find() => (await p.ListInstalledAsync()).FirstOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        async Task Do(OperationKind kind, AppPackage package)
+        {
+            var op = queue.Add(kind, package);
+            for (int i = 0; op.IsActive && i < 3000; i++) await Task.Delay(200);
+            Assert.True(op.State == OperationState.Succeeded, $"{kind}: {op.State}. {op.Progress.Text}");
+        }
+
+        var hit = (await p.SearchAsync(name)).First(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        await Do(OperationKind.Install, hit);
+        var installed = await Find();
+        Assert.True(installed is { HasUpdate: false }, $"after install: {installed}");
+        Assert.Equal(hit.Key, installed!.Key); // or search would not show it as installed
+        await Do(OperationKind.Uninstall, installed);
+        Assert.Null(await Find());
+
+        if (Environment.GetEnvironmentVariable("APPSHELF_OLD") is { Length: > 0 } old)
+        {
+            var r = await Cli.RunAsync(Cli.Find("pwsh.exe")!, ["-NoProfile", "-Command", old], TimeSpan.FromMinutes(8), default);
+            var before = await Find();
+            Assert.True(before is { HasUpdate: true }, $"old version not offered an update: {before}\n{r.Output}\n{r.Error}");
+            await Do(OperationKind.Update, before!);
+            var after = await Find();
+            Assert.True(after is { HasUpdate: false } && after.InstalledVersion != before!.InstalledVersion, $"after update: {after}");
+            await Do(OperationKind.Uninstall, after!);
+            Assert.Null(await Find());
+        }
+    }
+}

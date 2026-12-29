@@ -58,7 +58,10 @@ public sealed partial class ArtworkService(HttpClient http, string folder)
 
     public Artwork? Find(string provider, string id)
     {
-        if (provider != "winget") return null; // the list's short names mean desktop apps, not npm or pip packages
+        // The list's short names mean desktop apps, so a developer package with the same name must not get the icon.
+        if (provider == "scoop") return _all.GetValueOrDefault(id[(id.IndexOf('/') + 1)..]);
+        if (provider == "choco") return _all.GetValueOrDefault(id) ?? _all.GetValueOrDefault(id.Replace(".install", "").Replace(".portable", ""));
+        if (provider != "winget") return null;
         if (_all.TryGetValue($"Winget.{id}", out var exact) && exact.Icon is not null) return exact;
         int dot = id.IndexOf('.');
         return dot > 0 && _all.TryGetValue(Separators().Replace(id[(dot + 1)..], "-"), out var a) ? a

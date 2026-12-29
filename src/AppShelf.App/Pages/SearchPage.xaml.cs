@@ -31,10 +31,11 @@ public sealed partial class SearchPage : Page
         {
             (_all, var problem) = await App.Services.Library.SearchAsync(query, search.Token);
             Problem = problem;
-            Status = _all.Count > 0 ? $"{_all.Count} found" : problem.Length > 0 ? "" : "Nothing found. Check the spelling, or try the publisher's name.";
-            foreach (var source in _all.Select(a => a.SourceName).Distinct().ToList() is { Count: > 1 } many ? many.Prepend("All") : [])
-                Tabs.Items.Add(new SelectorBarItem { Text = source });
-            if (Tabs.Items.Count > 0) Tabs.SelectedItem = Tabs.Items[0]; else Shown = _all;
+            Status = _all.Count > 0 ? $"{_all.Count(a => !IsRepeat(a))} found" : problem.Length > 0 ? "" : "Nothing found. Check the spelling, or try the publisher's name.";
+            var sources = _all.GroupBy(a => a.SourceName).Select(g => new SourceChoice(g.Key, $"{g.Key} ({g.Count()})")).ToList();
+            SourceBox.ItemsSource = sources.Prepend(new(null, "All sources")).ToList();
+            SourceBox.SelectedIndex = 0;
+            SourceBox.Visibility = Ui.VisibleIf(sources.Count > 1);
         }
         catch (OperationCanceledException) { /* the user moved on */ }
         finally { IsSearching = false; }
@@ -42,8 +43,14 @@ public sealed partial class SearchPage : Page
 
     protected override void OnNavigatedFrom(NavigationEventArgs e) => _search?.Cancel();
 
-    void ChangeSource(SelectorBar sender, SelectorBarSelectionChangedEventArgs e) =>
-        Shown = sender.SelectedItem is { Text: not "All" } s ? _all.Where(a => a.SourceName == s.Text).ToList() : _all;
+    sealed record SourceChoice(string? Name, string Label) { public override string ToString() => Label; }
+
+    void ChangeSource(object sender, SelectionChangedEventArgs e) =>
+        Shown = SourceBox.SelectedItem is SourceChoice { Name: { } name } ? _all.Where(a => a.SourceName == name).ToList() : _all.Where(a => !IsRepeat(a)).ToList();
+
+    /// <summary>Some managers share a catalogue. With all sources shown, list each package once, under the first of them.</summary>
+    bool IsRepeat(AppItem a) => (a.Package.Provider switch { "bun" => "npm", "uv" => "pip", "powershell" => "pwsh", _ => null }) is { } first
+        && _all.Any(o => o.Package.Provider == first && o.Package.Id.Equals(a.Package.Id, StringComparison.OrdinalIgnoreCase));
 
     void Open(object sender, ItemClickEventArgs e) => App.Window.ShowDetails((AppItem)e.ClickedItem);
 }
