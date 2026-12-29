@@ -65,6 +65,10 @@ public sealed class ManagerParsingTests
         Assert.Equal(("zlib:x64-windows", "1.3", true), (list[0].Id, list[0].AvailableVersion, list[0].HasUpdate));
     }
 
+    [Theory]
+    [InlineData("1.0-2", "1.0", true), InlineData("1.0+2", "1.0+1", true), InlineData("1.0", "1.0-rc1", true), InlineData("1.0-rc1", "1.0", false), InlineData("2026-02-01", "2026-01-31", true), InlineData("1.8", "1.10", false)]
+    public void Scoop_revisions_are_newer(string candidate, string current, bool newer) => Assert.Equal(newer, ScoopProvider.IsNewer(candidate, current));
+
     [Fact]
     public void Scoop_and_Bun_read_their_folders()
     {
@@ -79,6 +83,7 @@ public sealed class ManagerParsingTests
             Write(@"apps\new\current\scoop-manifest.json", """{"version":"3"}""");
             Write(@"apps\new\current\manifest.json", """{"note":"belongs to the app itself"}""");
             Write(@"apps\new\current\scoop-install.json", """{"bucket":"main"}""");
+            Write(@"buckets\main\bucket\new.json", """{"version":"2"}"""); // the catalogue went back a version
             Write(@"apps\nolink\4.0\scoop-manifest.json", """{"version":"4.0"}""");
             Write(@"buckets\main\bucket\jq.json", """{"version":"1.8"}""");
             Write(@"buckets\main\bucket\held.json", """{"version":"2"}""");

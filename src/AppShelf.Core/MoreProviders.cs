@@ -390,6 +390,10 @@ public sealed partial class ScoopProvider(HttpClient http, string? root = null) 
         return await Task.Run(Installed, ct);
     }
 
+    /// <summary>In Scoop, 1.0-2 and 1.0+2 are later revisions of 1.0, not previews of it.</summary>
+    internal static bool IsNewer(string candidate, string current) => Versions.IsNewer(Revision().Replace(candidate, "."), Revision().Replace(current, "."));
+    [GeneratedRegex(@"\+|-(?=\d)")] private static partial Regex Revision();
+
     internal List<AppPackage> Installed()
     {
         var list = new List<AppPackage>();
@@ -406,8 +410,8 @@ public sealed partial class ScoopProvider(HttpClient http, string? root = null) 
             bool held = install is not null && install.RootElement.TryGetProperty("hold", out var h) && h.ValueKind == JsonValueKind.True;
             using var newest = bucket.Length > 0 ? ReadJson(Path.Combine(BucketFolder(bucket), name + ".json")) : null;
             var latest = newest is null ? version : Text(newest.RootElement, "version");
-            // Like Scoop itself, any different version counts: its versions are not always numbers.
-            bool update = !held && latest.Length > 0 && latest != version && version != "nightly";
+            // Like Scoop, which refuses to go back to a lower version.
+            bool update = !held && version != "nightly" && IsNewer(latest, version);
             list.Add(new("scoop", "scoop", bucket.Length > 0 ? $"{bucket}/{name}" : name, name, Description(manifest.RootElement), version, update ? latest : version, update));
         }
         return list;
