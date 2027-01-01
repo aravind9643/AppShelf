@@ -152,7 +152,7 @@ public sealed class ParsingTests
 public sealed class SelfUpdateTests
 {
     static readonly byte[] File1 = Encoding.UTF8.GetBytes("installer");
-    static string Release(string tag, string? sha = null, string repo = "aravind9643/AppShelf") => JsonSerializer.Serialize(new
+    static string Release(string tag, string? sha = null, string repo = "aravind9643/appshelf-windows") => JsonSerializer.Serialize(new
     {
         tag_name = tag, draft = false, prerelease = false,
         assets = new[] { new { browser_download_url = $"https://github.com/{repo}/releases/download/{tag}/AppShelf-x64.msi", size = File1.Length, digest = "sha256:" + (sha ?? Convert.ToHexString(SHA256.HashData(File1)).ToLowerInvariant()) } }

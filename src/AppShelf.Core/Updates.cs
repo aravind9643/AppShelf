@@ -12,7 +12,7 @@ public sealed record UpdateInfo(Version Version, string Url, long Size, string S
 /// </summary>
 public sealed class UpdateService(HttpMessageHandler? handler = null)
 {
-    const string Repo = "aravind9643/AppShelf";
+    const string Repo = "aravind9643/appshelf-windows";
     const long MaxBytes = 500L * 1024 * 1024;
     readonly HttpClient _http = Create(handler);
 

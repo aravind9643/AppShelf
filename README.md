@@ -20,7 +20,7 @@ Keyboard: Ctrl+F searches, F5 checks for updates, Alt+Left goes back.
 
 ## Install it
 
-Download the `.msi` from the [latest release](https://github.com/aravind9643/AppShelf/releases/latest) and open it. It needs 64-bit Windows 10 (version 2004) or Windows 11, installs for your account only and needs no administrator rights. Some apps you install with it will ask for them.
+Download the `.msi` from the [latest release](https://github.com/aravind9643/appshelf-windows/releases/latest) and open it. It needs 64-bit Windows 10 (version 2004) or Windows 11, installs for your account only and needs no administrator rights. Some apps you install with it will ask for them.
 
 - **Windows may warn you:** the installer is not code-signed. Choose More info > Run anyway only if you downloaded it from this page.
 - **WinGet:** comes with Windows 11 and current Windows 10. If it is missing, install App Installer from the Microsoft Store.
